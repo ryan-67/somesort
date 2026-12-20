@@ -87,7 +87,7 @@ export interface HandoffRecord {
   toId: string;
   task: string;
   initiatedBy: "user" | "agent";
-  status: "pending_approval" | "delivered" | "denied" | "failed";
+  status: "pending_approval" | "waiting_for_reply" | "delivered" | "denied" | "failed";
   workspaceSnapshot: Workspace;
   /** Consult asks another agent and brings the answer back. Handoff passes the work over. */
   kind?: "handoff" | "consult";

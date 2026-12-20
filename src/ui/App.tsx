@@ -112,10 +112,7 @@ export function App() {
               <button
                 key={agent.id}
                 className={agent.id === selected.id ? "agent-row active" : "agent-row"}
-                onClick={() => {
-                  setSelectedId(agent.id);
-                  if (agent.provider === "manual") setFilter("agent");
-                }}
+                onClick={() => setSelectedId(agent.id)}
               >
                 <span className="avatar">{agent.name.slice(0, 1)}</span>
                 <span className="agent-copy">
@@ -192,10 +189,18 @@ export function App() {
           </div>
         )}
 
+        {filter === "all" && (
+          <div className="monitor">
+            All activity is the monitor. It shows every conversation, including consults, handoffs, and pasted manual replies.
+          </div>
+        )}
+
         <div className="thread" ref={threadRef}>
           {visibleMessages.length === 0 && (
             <div className="empty">
-              Send a message to {selected.name}. Handoffs, approvals, and agent-to-agent messages show up here.
+              {filter === "all"
+                ? "No activity yet. Messages between you and every agent will show up here."
+                : `Send a message to ${selected.name}. Handoffs, approvals, and agent-to-agent messages show up here.`}
             </div>
           )}
           {visibleMessages.map((message) => (
@@ -253,33 +258,47 @@ export function App() {
           </div>
         </form>
 
-        {selected.provider === "manual" && (
-          <form
-            className="manual"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const text = manualReply;
-              setManualReply("");
-              void post("/api/manual-reply", { agentId: selected.id, text });
-            }}
-          >
-            {selected.id === "manual-grok-bot" && (
-              <button
-                type="button"
-                className="ghost"
-                disabled={busy}
-                onClick={() => post("/api/manual/open", { agentId: selected.id, text: draft || state.workspace.goal })}
-              >
-                Open in Grok Bot
+        {manualTargets(state, selected).map((agent) => {
+          const waiting = state.handoffs.find(
+            (item) => item.toId === agent.id && item.status === "waiting_for_reply",
+          );
+          return (
+            <form
+              key={agent.id}
+              className="manual-inbox"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const text = manualReply;
+                setManualReply("");
+                void post("/api/manual-reply", { agentId: agent.id, text });
+              }}
+            >
+              {agent.id === "manual-grok-bot" && (
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={busy}
+                  onClick={() => post("/api/manual/open", { agentId: agent.id, text: draft || state.workspace.goal })}
+                >
+                  Open in Grok Bot
+                </button>
+              )}
+              <label>
+                {waiting
+                  ? `Paste ${agent.name}'s reply to continue the ${waiting.kind === "consult" ? "consult" : "handoff"}`
+                  : `Paste the reply from ${agent.name}`}
+                <textarea
+                  value={manualReply}
+                  onChange={(event) => setManualReply(event.target.value)}
+                  rows={3}
+                />
+              </label>
+              <button type="submit" disabled={busy || !manualReply.trim()}>
+                Save pasted reply
               </button>
-            )}
-            <label>Paste the reply from {selected.name}</label>
-            <textarea value={manualReply} onChange={(event) => setManualReply(event.target.value)} rows={3} />
-            <button type="submit" disabled={busy || !manualReply.trim()}>
-              Save pasted reply
-            </button>
-          </form>
-        )}
+            </form>
+          );
+        })}
       </main>
 
       <aside className="inspector">
@@ -394,6 +413,7 @@ export function App() {
                 Close
               </button>
             </header>
+            <p className="muted">Coding agents in this list: Codex, Claude Code, Gemini CLI, and Grok Build.</p>
             <article className="connect-card">
               <strong>ChatGPT</strong>
               <p>
@@ -448,6 +468,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         <span>
           {message.fromName} → {message.toName}
         </span>
+        <em className="kind">{kindLabel(message.kind)}</em>
         {message.demo && <em>DEMO</em>}
         <time>{new Date(message.at).toLocaleTimeString()}</time>
       </header>
@@ -492,8 +513,27 @@ function usageGlance(state: AppState, agentId: string) {
   return messages;
 }
 
+function manualTargets(state: AppState, selected: Agent) {
+  const waitingIds = new Set(
+    state.handoffs.filter((item) => item.status === "waiting_for_reply").map((item) => item.toId),
+  );
+  return state.agents.filter(
+    (agent) => agent.provider === "manual" && (agent.id === selected.id || waitingIds.has(agent.id)),
+  );
+}
+
+function kindLabel(kind: string) {
+  if (kind === "handoff") return "Agent exchange";
+  if (kind === "manual") return "Manual";
+  if (kind === "approval") return "Approval";
+  if (kind === "user") return "You";
+  if (kind === "agent") return "Agent";
+  return "Note";
+}
+
 function statusLabel(status: string) {
   if (status === "pending_approval") return "Waiting for approval";
+  if (status === "waiting_for_reply") return "Waiting for pasted reply";
   if (status === "delivered") return "Delivered";
   if (status === "denied") return "Denied";
   if (status === "failed") return "Failed";

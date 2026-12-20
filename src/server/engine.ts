@@ -128,15 +128,30 @@ export class Engine {
     if (agent.provider !== "manual") throw new Error("Only a manual inbox accepts a pasted reply.");
     const reply = text.trim();
     if (!reply) throw new Error("Paste the reply first.");
+    const waiting = [...this.state.handoffs]
+      .reverse()
+      .find((item) => item.toId === agent.id && item.status === "waiting_for_reply");
+    const asker = waiting ? this.requireAgent(waiting.fromId) : null;
     this.pushMessage({
       kind: "manual",
       fromId: agent.id,
       fromName: agent.name,
-      toId: "user",
-      toName: "You",
+      toId: asker?.id ?? "user",
+      toName: asker?.name ?? "You",
       text: reply,
+      handoffId: waiting?.id,
     });
     await this.applyDirectives(agent, reply);
+    if (waiting && asker) {
+      this.replaceHandoff(markHandoff(waiting, "delivered"));
+      if (waiting.kind === "consult" && asker.provider !== "manual") {
+        await this.deliver(
+          asker,
+          `${agent.name} replied to the consult "${waiting.task}":\n\n${reply}`,
+          "agent",
+        );
+      }
+    }
     await this.persist();
     return this.snapshot();
   }
@@ -284,18 +299,42 @@ export class Engine {
 
     const before = this.state.messages.length;
     await this.deliver(to, prompt, "agent");
-    const reply = [...this.state.messages.slice(before)].reverse().find((message) => message.fromId === to.id);
-    if (reply) {
+    if (to.provider === "manual") {
+      this.replaceHandoff(markHandoff(record, "waiting_for_reply"));
       this.pushMessage({
-        kind: "agent",
-        fromId: to.id,
-        fromName: to.name,
-        toId: from.id,
-        toName: from.name,
-        text: reply.text,
+        kind: "system",
+        fromId: "somesort",
+        fromName: "somesort",
+        toId: to.id,
+        toName: to.name,
+        text: `Waiting for a pasted reply from ${to.name}. Copy the prepared message into ${to.name}, then paste the reply to continue this consult.`,
         handoffId: record.id,
-        demo: to.provider === "demo",
       });
+    } else {
+      const reply = [...this.state.messages.slice(before)].reverse().find((message) => message.fromId === to.id);
+      if (reply) {
+        this.pushMessage({
+          kind: "agent",
+          fromId: to.id,
+          fromName: to.name,
+          toId: from.id,
+          toName: from.name,
+          text: reply.text,
+          handoffId: record.id,
+          demo: to.provider === "demo",
+        });
+        if (from.provider === "manual") {
+          this.pushMessage({
+            kind: "manual",
+            fromId: "somesort",
+            fromName: "somesort",
+            toId: from.id,
+            toName: from.name,
+            text: manualOutboundText(from, `${to.name} answered the consult:\n\n${reply.text}`),
+            handoffId: record.id,
+          });
+        }
+      }
     }
     await this.persist();
     return this.snapshot();
@@ -483,7 +522,7 @@ export class Engine {
     this.bumpUsage(agent.id, (usage) => recordMessageSent(usage));
     try {
       if (agent.provider === "manual") {
-        const outbound = manualOutboundText(agent, this.withContext(prompt));
+        const outbound = manualOutboundText(agent, this.withWorkspace(prompt));
         this.pushMessage({
           kind: "manual",
           fromId: "somesort",
@@ -694,8 +733,23 @@ export class Engine {
       handoffId: handoff.id,
       demo: from.provider === "demo" || to.provider === "demo",
     });
-    this.replaceHandoff(markHandoff(handoff, "delivered"));
     await this.deliver(to, prompt, "agent");
+    this.replaceHandoff(markHandoff(handoff, to.provider === "manual" ? "waiting_for_reply" : "delivered"));
+    if (to.provider === "manual") {
+      this.pushMessage({
+        kind: "system",
+        fromId: "somesort",
+        fromName: "somesort",
+        toId: to.id,
+        toName: to.name,
+        text: `Waiting for a pasted reply from ${to.name}. Copy the prepared message into ${to.name}, then paste the reply to continue this handoff.`,
+        handoffId: handoff.id,
+      });
+    }
+  }
+
+  private withWorkspace(prompt: string): string {
+    return [prompt, "", renderWorkspaceContext(this.state.workspace)].join("\n");
   }
 
   private withContext(prompt: string): string {

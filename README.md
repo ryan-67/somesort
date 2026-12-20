@@ -10,15 +10,15 @@ Using several AI products usually means copying messages by hand. One assistant 
 
 The screenshots below are from the running app in demo mode. Demo agents are local. They are not signed-in products.
 
-![Starting window with connection status and usage in the sidebar](docs/screenshots/start.png)
+![Starting window with readable agent marks, connection status, and usage](docs/screenshots/start.png)
 
-![Add agent dialog showing ChatGPT, coding agents, and what is missing](docs/screenshots/add-agent.png)
+![Add agent dialog, including Grok Build](docs/screenshots/add-agent.png)
 
-![A demo consult, with the shared workspace attached and the answer returned](docs/screenshots/consult.png)
+![A consult to Claude waiting for a pasted reply](docs/screenshots/manual-consult.png)
+
+![All activity after the pasted Claude reply continued the thread](docs/screenshots/all-activity.png)
 
 ![Claude manual inbox](docs/screenshots/manual.png)
-
-![ChatGPT marked not signed in, with Continue with ChatGPT](docs/screenshots/chatgpt-status.png)
 
 ## Install and run
 
@@ -50,6 +50,8 @@ On first launch, somesort creates a data folder at `~/.somesort`. Demo Planner a
 2. Leave the composer action on **Consult**, choose **Demo Coder**, and ask `Which draft should we keep?`
 3. The conversation shows the question going to Demo Coder and the answer coming back to Demo Planner. The handoff history records the consult and the workspace that traveled with it.
 
+To consult a manual inbox, choose Claude or Grok Bot instead. somesort prepares the outgoing message. Copy it into that product, paste the reply back, and the asking agent continues the thread.
+
 ### Try a demo handoff
 
 1. Select **Demo Planner**.
@@ -61,7 +63,7 @@ The sidebar shows whether each agent is demo, manual, connected, or not connecte
 
 ## Add agents
 
-Open **Add agent**.
+Open **Add agent**. The dialog lists ChatGPT, Codex, Claude Code, Gemini CLI, and Grok Build.
 
 ### ChatGPT
 
