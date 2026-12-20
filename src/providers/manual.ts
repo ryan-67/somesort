@@ -33,12 +33,28 @@ export function grokBotPromptLink(text: string): string {
   return `grokbot://app/v1/prompt?text=${encodeURIComponent(clipped)}`;
 }
 
+export function compactWorkspace(workspace: {
+  goal: string;
+  notes: Array<{ author: string; text: string }>;
+  decisions: Array<{ author: string; text: string }>;
+  files: Array<{ path: string }>;
+}): string {
+  const notes = workspace.notes.length
+    ? workspace.notes.map((note) => `- ${note.author}: ${note.text}`).join("\n")
+    : "- none";
+  const decisions = workspace.decisions.length
+    ? workspace.decisions.map((decision) => `- ${decision.author}: ${decision.text}`).join("\n")
+    : "- none";
+  const files = workspace.files.length ? workspace.files.map((file) => `- ${file.path}`).join("\n") : "- none";
+  return [`Goal: ${workspace.goal || "(not set)"}`, "Notes:", notes, "Decisions:", decisions, "Files:", files].join("\n");
+}
+
 export function manualOutboundText(agent: Agent, prompt: string): string {
   return [
     `Message for ${agent.name} (manual inbox):`,
     "",
-    prompt,
+    prompt.trim(),
     "",
-    "Copy this into the product yourself, then paste the reply back into somesort.",
+    `Copy this into ${agent.name}, then paste the reply back into somesort.`,
   ].join("\n");
 }

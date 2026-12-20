@@ -44,7 +44,18 @@ export function App() {
   const groups = useMemo(() => groupAgents(state?.agents ?? []), [state]);
   useEffect(() => {
     const thread = threadRef.current;
-    if (thread) thread.scrollTop = thread.scrollHeight;
+    if (!thread) return;
+    const frame = requestAnimationFrame(() => {
+      const prepared = [...thread.querySelectorAll(".bubble.kind-manual")].at(-1);
+      const waiting = state?.handoffs.some((item) => item.status === "waiting_for_reply");
+      if (waiting && prepared) {
+        prepared.scrollIntoView({ block: "nearest" });
+      } else {
+        thread.scrollTop = thread.scrollHeight;
+      }
+      hideSlicedBubble(thread);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [state?.messages.length, state?.approvals.length, selectedId, filter]);
 
   const visibleMessages = useMemo(() => {
@@ -215,7 +226,7 @@ export function App() {
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={`Message ${selected.name}`}
-            rows={3}
+            rows={2}
           />
           <div className="composer-row">
             <button type="submit" disabled={busy || !draft.trim()}>
@@ -290,7 +301,7 @@ export function App() {
                 <textarea
                   value={manualReply}
                   onChange={(event) => setManualReply(event.target.value)}
-                  rows={3}
+                  rows={2}
                 />
               </label>
               <button type="submit" disabled={busy || !manualReply.trim()}>
@@ -511,6 +522,23 @@ function usageGlance(state: AppState, agentId: string) {
     return `${messages} · ${(usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)} tokens`;
   }
   return messages;
+}
+
+function hideSlicedBubble(thread: HTMLElement) {
+  const top = thread.getBoundingClientRect().top;
+  const maxScroll = thread.scrollHeight - thread.clientHeight;
+  for (const bubble of thread.querySelectorAll(".bubble")) {
+    const rect = bubble.getBoundingClientRect();
+    if (rect.top < top - 1 && rect.bottom > top + 1) {
+      const hideBelow = rect.bottom - top + 8;
+      if (thread.scrollTop + hideBelow <= maxScroll + 1) {
+        thread.scrollTop += hideBelow;
+      } else {
+        thread.scrollTop -= top - rect.top;
+      }
+      return;
+    }
+  }
 }
 
 function manualTargets(state: AppState, selected: Agent) {

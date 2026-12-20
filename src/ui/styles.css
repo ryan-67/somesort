@@ -210,14 +210,25 @@ button, textarea, input, select {
   font-weight: 650;
 }
 
-.thread { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.thread {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-padding: 12px;
+}
 .empty { color: var(--muted); }
 
 .bubble {
+  flex: 0 0 auto;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px 12px;
+  overflow: hidden;
 }
 .bubble.kind-handoff { border-color: #3d4d68; }
 .bubble.kind-approval { border-color: #6a4d2c; }
@@ -249,14 +260,17 @@ button, textarea, input, select {
   border-radius: 8px;
   color: var(--muted);
   font-size: 13px;
+  white-space: normal;
 }
 .bubble time { margin-left: auto; }
 .bubble pre {
   margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-family: inherit;
   line-height: 1.45;
 }
+.bubble button.ghost { margin-top: 8px; }
 
 .composer, .manual-inbox { padding: 12px 18px 16px; border-top: 1px solid var(--line); }
 .composer textarea, .manual-inbox textarea, .inspector textarea, .composer input, .composer select {
@@ -365,7 +379,7 @@ button, textarea, input, select {
 }
 .modal-card {
   width: min(560px, 100%);
-  max-height: 92vh;
+  max-height: calc(100vh - 32px);
   overflow: auto;
   background: #171a20;
   border: 1px solid var(--line);
@@ -382,7 +396,7 @@ button, textarea, input, select {
 .connect-card {
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   margin-bottom: 6px;
   background: #1c1f26;
 }

@@ -46,7 +46,7 @@ import {
   type ChatGPTCredentials,
 } from "../providers/chatgpt-oauth.js";
 import { demoReply } from "../providers/demo.js";
-import { grokBotPromptLink, manualOutboundText } from "../providers/manual.js";
+import { compactWorkspace, grokBotPromptLink, manualOutboundText } from "../providers/manual.js";
 import { catalogStatus, commandExists } from "./probe.js";
 import {
   loadChatGPTCredentials,
@@ -272,9 +272,7 @@ export class Engine {
       `Consult from ${from.name}.`,
       `Question: ${question}`,
       "",
-      "Answer from the shared workspace. Do not take a side effect unless the user approves it.",
-      "",
-      handoffPrompt(record, from.name),
+      compactWorkspace(record.workspaceSnapshot),
     ].join("\n");
 
     this.pushMessage({
@@ -522,7 +520,7 @@ export class Engine {
     this.bumpUsage(agent.id, (usage) => recordMessageSent(usage));
     try {
       if (agent.provider === "manual") {
-        const outbound = manualOutboundText(agent, this.withWorkspace(prompt));
+        const outbound = manualOutboundText(agent, this.manualPrompt(prompt));
         this.pushMessage({
           kind: "manual",
           fromId: "somesort",
@@ -748,8 +746,9 @@ export class Engine {
     }
   }
 
-  private withWorkspace(prompt: string): string {
-    return [prompt, "", renderWorkspaceContext(this.state.workspace)].join("\n");
+  private manualPrompt(prompt: string): string {
+    if (prompt.includes("Goal:")) return prompt;
+    return [prompt, "", compactWorkspace(this.state.workspace)].join("\n");
   }
 
   private withContext(prompt: string): string {
