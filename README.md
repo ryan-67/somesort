@@ -10,13 +10,15 @@ Using several AI products usually means copying messages by hand. One assistant 
 
 The screenshots below are from the running app in demo mode. Demo agents are local. They are not signed-in products.
 
-![Starting window with the agent sidebar, conversation, and shared workspace](docs/screenshots/start.png)
+![Starting window with connection status and usage in the sidebar](docs/screenshots/start.png)
 
-![A demo handoff waiting for approval](docs/screenshots/approval.png)
+![Add agent dialog showing ChatGPT, coding agents, and what is missing](docs/screenshots/add-agent.png)
 
-![Handoff history, shared workspace, and per-agent usage after the demo handoff](docs/screenshots/handoff.png)
+![A demo consult, with the shared workspace attached and the answer returned](docs/screenshots/consult.png)
 
 ![Claude manual inbox](docs/screenshots/manual.png)
+
+![ChatGPT marked not signed in, with Continue with ChatGPT](docs/screenshots/chatgpt-status.png)
 
 ## Install and run
 
@@ -42,6 +44,12 @@ Then open the printed local address, usually `http://127.0.0.1:7420`.
 
 On first launch, somesort creates a data folder at `~/.somesort`. Demo Planner and Demo Coder are already there, labeled **DEMO**.
 
+### Try a demo consult
+
+1. Select **Demo Planner**.
+2. Leave the composer action on **Consult**, choose **Demo Coder**, and ask `Which draft should we keep?`
+3. The conversation shows the question going to Demo Coder and the answer coming back to Demo Planner. The handoff history records the consult and the workspace that traveled with it.
+
 ### Try a demo handoff
 
 1. Select **Demo Planner**.
@@ -49,7 +57,7 @@ On first launch, somesort creates a data folder at `~/.somesort`. Demo Planner a
 3. Approve the handoff to Demo Coder.
 4. Approve the request to write `demo-draft.md`.
 
-The conversation shows who said what to whom. The right panel shows the shared workspace, the handoff, and usage counts.
+The sidebar shows whether each agent is demo, manual, connected, or not connected, plus messages sent. Tokens appear only when a provider returns them.
 
 ## Add agents
 
@@ -66,7 +74,7 @@ Choose **Continue with ChatGPT**. somesort uses OpenAI's official Sign in with C
 
 Requests count against the ChatGPT plan you approve. somesort does not open or scrape chatgpt.com, and it does not ask for an API key. Plan usage works only when the sign-in grants `chatgpt.tokens.use.direct`.
 
-This environment did not complete a real ChatGPT sign-in. The authorization request, token handling, and Responses client are implemented against the official interface. Demo mode is the path that was exercised end to end here.
+A real ChatGPT sign-in was not completed here. The official authorize URL did respond on `auth.openai.com`. Sending a message before sign-in stays blocked and points you to **Continue with ChatGPT**.
 
 ### Coding agents
 
@@ -79,16 +87,16 @@ Each coding agent owns its own sign-in. somesort launches it over the [Agent Cli
 | Gemini CLI | `gemini --acp` | [Gemini CLI](https://geminicli.com/) on your `PATH`. Gemini CLI owns Google sign-in. |
 | Grok Build | `grok agent stdio` | The Grok Build CLI, already signed in with `grok login`. This is separate from Grok Bot. |
 
-These adapters were not signed in during development. A local fake ACP agent covers the protocol client in tests.
+Codex ACP 2.16.1 and Claude Agent ACP 0.118.1 both answered an ACP `initialize` request in this environment. Neither was signed in, and no prompt was sent to a real model. Gemini CLI and Grok Build were not installed here.
 
 ### Manual inboxes
 
 Claude consumer chat and Grok Bot do not offer a supported outside chat integration for this app.
 
-- Anthropic does not permit a third-party app to offer Claude.ai login or to drive a consumer Claude session.
-- Grok Bot can call out to MCP tools. It does not publish an inbound chat API that a desktop app can use to send and receive Bot conversations.
+- Anthropic does not permit a third-party app to offer Claude.ai login or to drive a consumer Claude session. Claude Platform OAuth is for Claude API organizations, not consumer chat. Claude Code remains available separately as a coding agent that signs in through its own flow.
+- Grok Bot can call out to MCP tools and can open a deep link that fills the message box. That deep link does not send the message or return the reply. There is still no supported chat API for a third-party desktop app.
 
-somesort therefore gives each of those products a **Manual** inbox. Copy the prepared message into the product yourself, then paste the reply back. somesort does not open or drive those websites.
+somesort therefore gives each of those products a **Manual** inbox. Copy the prepared message into the product yourself, then paste the reply back. For Grok Bot, **Open in Grok Bot** uses the official deep link to fill the message. You still send it yourself. somesort does not drive those websites or a logged-in browser session.
 
 ## Shared workspace and approvals
 
