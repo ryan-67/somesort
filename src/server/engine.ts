@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { assertApproved, createApproval, decideApproval } from "../core/approval.js";
 import { directiveInstructions, parseDirectives } from "../core/directives.js";
-import { buildHandoff, handoffPrompt, markHandoff } from "../core/handoff.js";
+import { buildHandoff, handoffPrompt, markHandoff, workspaceTravelSummary } from "../core/handoff.js";
 import { newId, nowIso } from "../core/ids.js";
 import type {
   Agent,
@@ -46,7 +46,8 @@ import {
   type ChatGPTCredentials,
 } from "../providers/chatgpt-oauth.js";
 import { demoReply } from "../providers/demo.js";
-import { manualOutboundText } from "../providers/manual.js";
+import { grokBotPromptLink, manualOutboundText } from "../providers/manual.js";
+import { catalogStatus, commandExists } from "./probe.js";
 import {
   loadChatGPTCredentials,
   loadState,
@@ -107,6 +108,7 @@ export class Engine {
     const agent = this.requireAgent(agentId);
     const prompt = text.trim();
     if (!prompt) throw new Error("Write a message first.");
+    await this.assertReady(agent);
     this.pushMessage({
       kind: "user",
       fromId: "user",
@@ -235,6 +237,113 @@ export class Engine {
     return this.snapshot();
   }
 
+  async consult(input: { fromId: string; toId: string; question: string }): Promise<AppState> {
+    const from = this.requireAgent(input.fromId);
+    const to = this.requireAgent(input.toId);
+    const question = input.question.trim();
+    if (!question) throw new Error("Write the question to consult on.");
+    await this.assertReady(to);
+
+    const record = buildHandoff({
+      from,
+      to,
+      task: question,
+      workspace: this.state.workspace,
+      initiatedBy: "user",
+      kind: "consult",
+    });
+    this.state.handoffs.push(record);
+    const prompt = [
+      `Consult from ${from.name}.`,
+      `Question: ${question}`,
+      "",
+      "Answer from the shared workspace. Do not take a side effect unless the user approves it.",
+      "",
+      handoffPrompt(record, from.name),
+    ].join("\n");
+
+    this.pushMessage({
+      kind: "user",
+      fromId: "user",
+      fromName: "You",
+      toId: from.id,
+      toName: from.name,
+      text: `Consult ${to.name}: ${question}`,
+      demo: from.provider === "demo",
+    });
+    this.pushMessage({
+      kind: "handoff",
+      fromId: from.id,
+      fromName: from.name,
+      toId: to.id,
+      toName: to.name,
+      text: `Consult: ${question}\nShared workspace attached: ${workspaceTravelSummary(record.workspaceSnapshot)}.`,
+      handoffId: record.id,
+      demo: from.provider === "demo" || to.provider === "demo",
+    });
+
+    const before = this.state.messages.length;
+    await this.deliver(to, prompt, "agent");
+    const reply = [...this.state.messages.slice(before)].reverse().find((message) => message.fromId === to.id);
+    if (reply) {
+      this.pushMessage({
+        kind: "agent",
+        fromId: to.id,
+        fromName: to.name,
+        toId: from.id,
+        toName: from.name,
+        text: reply.text,
+        handoffId: record.id,
+        demo: to.provider === "demo",
+      });
+    }
+    await this.persist();
+    return this.snapshot();
+  }
+
+  async connectAgent(agentId: string): Promise<AppState> {
+    const agent = this.requireAgent(agentId);
+    if (agent.provider === "chatgpt") {
+      throw new Error("Use Continue with ChatGPT to connect ChatGPT.");
+    }
+    if (agent.provider !== "acp") {
+      throw new Error(`${agent.name} does not use a local connection.`);
+    }
+    await this.assertReady(agent);
+    this.updateAgent(agent.id, { connection: "connecting", detail: `Connecting to ${agent.name}…` });
+    this.emit();
+    try {
+      await this.ensureAcp(agent);
+      this.updateAgent(agent.id, {
+        connection: "connected",
+        badge: "Connected",
+        detail: `${agent.name} answered over ACP. It used its own sign-in.`,
+      });
+    } catch (error) {
+      const message = friendlyAgentError(agent, error);
+      this.updateAgent(agent.id, { connection: "error", badge: "Needs attention", detail: message });
+      throw new Error(message);
+    }
+    await this.persist();
+    return this.snapshot();
+  }
+
+  async openManualTarget(agentId: string, text: string, openExternal: (url: string) => Promise<void>): Promise<AppState> {
+    const agent = this.requireAgent(agentId);
+    if (agent.manualProduct !== "grok-bot") {
+      throw new Error("Only the Grok Bot inbox has an official deep link. Claude chat stays copy and paste.");
+    }
+    const link = grokBotPromptLink(text || this.state.workspace.goal || " ");
+    await openExternal(link);
+    this.addSystem(
+      "somesort",
+      agent.name,
+      "Opened Grok Bot with the message filled in. The official deep link does not send it. Send it in Grok Bot, then paste the reply back here.",
+    );
+    await this.persist();
+    return this.snapshot();
+  }
+
   async addAcpAgent(catalogId: string): Promise<AppState> {
     const entry = ACP_CATALOG.find((item) => item.id === catalogId);
     if (!entry) throw new Error("Unknown coding agent.");
@@ -246,7 +355,7 @@ export class Engine {
       name: entry.name,
       role: entry.role,
       provider: "acp",
-      badge: "ACP",
+      badge: "Not connected",
       connection: "disconnected",
       detail: entry.installHint,
       command: entry.command,
@@ -302,7 +411,7 @@ export class Engine {
   }
 
   catalog() {
-    return ACP_CATALOG;
+    return catalogStatus();
   }
 
   private permissionWaiters = new Map<string, (decision: "approved" | "denied") => void>();
@@ -418,9 +527,9 @@ export class Engine {
         connection: agent.provider === "demo" ? "demo" : "connected",
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "The agent failed.";
+      const message = friendlyAgentError(agent, error);
       this.bumpUsage(agent.id, (usage) => recordProviderError(usage, message));
-      this.updateAgent(agent.id, { connection: "error", detail: message });
+      this.updateAgent(agent.id, { connection: "error", badge: agent.provider === "demo" ? "DEMO" : "Needs attention", detail: message });
       this.pushMessage({
         kind: "system",
         fromId: agent.id,
@@ -440,7 +549,9 @@ export class Engine {
       return demoReply(agent, prompt, this.state.workspace);
     }
     if (agent.provider === "chatgpt") {
-      if (!this.credentials) throw new Error("Sign in with ChatGPT before sending a message.");
+      if (!this.credentials) {
+        throw new Error("ChatGPT is not signed in. Open Add agent and choose Continue with ChatGPT.");
+      }
       this.credentials = await ensureFreshCredentials(this.credentials);
       await saveChatGPTCredentials(this.credentials);
       if (!this.chatgptModel) {
@@ -579,7 +690,7 @@ export class Engine {
       fromName: from.name,
       toId: to.id,
       toName: to.name,
-      text: `Handoff: ${handoff.task}\nShared workspace attached: goal, notes, decisions, and files.`,
+      text: `Handoff: ${handoff.task}\nShared workspace attached: ${workspaceTravelSummary(handoff.workspaceSnapshot)}.`,
       handoffId: handoff.id,
       demo: from.provider === "demo" || to.provider === "demo",
     });
@@ -620,6 +731,17 @@ export class Engine {
           : "Signed in, but ChatGPT plan usage was not granted."
         : "Sign in with ChatGPT to use your plan through the official Responses API.",
     });
+  }
+
+  private async assertReady(agent: Agent): Promise<void> {
+    if (agent.provider === "chatgpt" && !this.credentials) {
+      throw new Error("ChatGPT is not signed in. Open Add agent and choose Continue with ChatGPT.");
+    }
+    if (agent.provider === "acp" && agent.command && !(await commandExists(agent.command))) {
+      throw new Error(
+        `${agent.name} cannot start because \`${agent.command}\` was not found. ${agent.detail}`,
+      );
+    }
   }
 
   private requireAgent(id: string): Agent {
@@ -664,4 +786,15 @@ export class Engine {
     const snap = this.snapshot();
     for (const listener of this.listeners) listener(snap);
   }
+}
+
+function friendlyAgentError(agent: Agent, error: unknown): string {
+  const raw = error instanceof Error ? error.message : "The agent failed.";
+  if (/ENOENT|not found|was not found/i.test(raw)) {
+    return `${agent.name} could not start. ${agent.detail || raw}`;
+  }
+  if (/auth|sign[- ]?in|login|unauthorized/i.test(raw)) {
+    return `${agent.name} needs its own sign-in. ${raw}`;
+  }
+  return raw;
 }

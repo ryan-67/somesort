@@ -8,6 +8,7 @@ export function buildHandoff(input: {
   task: string;
   workspace: Workspace;
   initiatedBy: "user" | "agent";
+  kind?: "handoff" | "consult";
 }): HandoffRecord {
   const task = input.task.trim();
   if (!task) throw new Error("A handoff needs a task.");
@@ -21,7 +22,17 @@ export function buildHandoff(input: {
     initiatedBy: input.initiatedBy,
     status: input.initiatedBy === "agent" ? "pending_approval" : "delivered",
     workspaceSnapshot: cloneWorkspace(input.workspace),
+    kind: input.kind ?? "handoff",
   };
+}
+
+export function workspaceTravelSummary(workspace: Workspace): string {
+  return [
+    `goal "${workspace.goal || "(not set)"}"`,
+    `${workspace.notes.length} notes`,
+    `${workspace.decisions.length} decisions`,
+    `${workspace.files.length} files`,
+  ].join(", ");
 }
 
 export function handoffPrompt(handoff: HandoffRecord, fromName: string): string {

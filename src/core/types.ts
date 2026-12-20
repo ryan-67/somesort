@@ -89,6 +89,8 @@ export interface HandoffRecord {
   initiatedBy: "user" | "agent";
   status: "pending_approval" | "delivered" | "denied" | "failed";
   workspaceSnapshot: Workspace;
+  /** Consult asks another agent and brings the answer back. Handoff passes the work over. */
+  kind?: "handoff" | "consult";
 }
 
 export type ApprovalKind =

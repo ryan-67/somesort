@@ -27,6 +27,12 @@ export function manualAgents(): Agent[] {
   ];
 }
 
+/** Official Grok Bot deep link. It fills the message box and does not send. */
+export function grokBotPromptLink(text: string): string {
+  const clipped = text.trim().slice(0, 1000);
+  return `grokbot://app/v1/prompt?text=${encodeURIComponent(clipped)}`;
+}
+
 export function manualOutboundText(agent: Agent, prompt: string): string {
   return [
     `Message for ${agent.name} (manual inbox):`,

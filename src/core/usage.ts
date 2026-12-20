@@ -45,6 +45,18 @@ export function recordProviderError(usage: AgentUsage, message: string): AgentUs
   return { ...usage, lastError: message };
 }
 
+/** Short measured summary for the sidebar. Never includes a remaining quota. */
+export function usageGlance(usage: AgentUsage): string {
+  const messages = `${usage.messagesSent} sent`;
+  if (usage.limitErrors.length > 0) return `${messages} · limit hit`;
+  if (usage.tokenSource === "provider") {
+    const input = usage.inputTokens ?? 0;
+    const output = usage.outputTokens ?? 0;
+    return `${messages} · ${input + output} tokens`;
+  }
+  return messages;
+}
+
 /** Public usage view. Intentionally has no remaining-quota field. */
 export function publicUsage(usage: AgentUsage): AgentUsage {
   return {

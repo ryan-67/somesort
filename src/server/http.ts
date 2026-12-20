@@ -52,7 +52,7 @@ async function handle(
     return;
   }
   if (req.method === "GET" && url.pathname === "/api/catalog") {
-    json(res, 200, engine.catalog());
+    json(res, 200, await engine.catalog());
     return;
   }
   if (req.method === "POST" && url.pathname === "/api/message") {
@@ -63,6 +63,35 @@ async function handle(
   if (req.method === "POST" && url.pathname === "/api/manual-reply") {
     const body = await readJson(req);
     json(res, 200, await engine.pasteManualReply(String(body.agentId), String(body.text || "")));
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/consult") {
+    const body = await readJson(req);
+    json(
+      res,
+      200,
+      await engine.consult({
+        fromId: String(body.fromId),
+        toId: String(body.toId),
+        question: String(body.question || ""),
+      }),
+    );
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/agents/connect") {
+    const body = await readJson(req);
+    json(res, 200, await engine.connectAgent(String(body.agentId || "")));
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/manual/open") {
+    const body = await readJson(req);
+    json(
+      res,
+      200,
+      await engine.openManualTarget(String(body.agentId || ""), String(body.text || ""), async (target) => {
+        if (openBrowser) await openBrowser(target);
+      }),
+    );
     return;
   }
   if (req.method === "POST" && url.pathname === "/api/handoff") {

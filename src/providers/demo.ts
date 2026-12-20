@@ -49,6 +49,17 @@ export function demoReply(agent: Agent, prompt: string, workspace: Workspace): P
     };
   }
 
+  if (prompt.startsWith("Consult ")) {
+    return {
+      text: [
+        "DEMO: Consult answer from the local demo coder. This is not a signed-in product.",
+        `Goal: ${workspace.goal || "(not set)"}`,
+        `Notes in the shared workspace: ${workspace.notes.length}`,
+        `Question: ${clip(questionFrom(prompt))}`,
+      ].join("\n"),
+    };
+  }
+
   return {
     text: [
       "DEMO: I received the handoff and read the shared workspace.",
@@ -68,6 +79,11 @@ export function demoReply(agent: Agent, prompt: string, workspace: Workspace): P
       "```",
     ].join("\n"),
   };
+}
+
+function questionFrom(prompt: string): string {
+  const match = prompt.match(/^Question:\s*(.+)$/m);
+  return match?.[1] || prompt;
 }
 
 function clip(text: string): string {
