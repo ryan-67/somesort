@@ -56,6 +56,13 @@ export interface HandoffRecord {
   task: string;
   status: string;
   initiatedBy: string;
+  kind?: "handoff" | "consult";
+  workspaceSnapshot?: {
+    goal: string;
+    notes: unknown[];
+    decisions: unknown[];
+    files: unknown[];
+  };
 }
 
 export interface AppState {
@@ -73,4 +80,7 @@ export interface CatalogEntry {
   id: string;
   name: string;
   installHint: string;
+  command: string;
+  commandFound: boolean;
+  status: string;
 }

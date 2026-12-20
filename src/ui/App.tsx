@@ -16,6 +16,7 @@ export function App() {
   const [manualReply, setManualReply] = useState("");
   const [handoffTo, setHandoffTo] = useState("demo-coder");
   const [handoffTask, setHandoffTask] = useState("");
+  const [exchange, setExchange] = useState<"consult" | "handoff">("consult");
   const [goalDraft, setGoalDraft] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
@@ -86,6 +87,8 @@ export function App() {
   }
 
   const usage = state.usage.find((item) => item.agentId === selected.id);
+  const others = state.agents.filter((agent) => agent.id !== selected.id);
+  const targetId = others.some((agent) => agent.id === handoffTo) ? handoffTo : others[0]?.id || "";
 
   return (
     <div className="shell">
@@ -117,26 +120,18 @@ export function App() {
                 <span className="avatar">{agent.name.slice(0, 1)}</span>
                 <span className="agent-copy">
                   <span className="agent-name">{agent.name}</span>
-                  <span className="agent-meta">{agent.badge}</span>
+                  <span className="agent-meta">
+                    <i className={`dot ${agent.connection}`} />
+                    {statusText(agent.connection)} · {usageGlance(state, agent.id)}
+                  </span>
                 </span>
               </button>
             ))}
           </section>
         ))}
-        <button className="add" onClick={() => setShowAdd((value) => !value)}>
+        <button className="add" onClick={() => setShowAdd(true)}>
           Add agent
         </button>
-        {showAdd && (
-          <div className="add-panel">
-            <button onClick={() => post("/api/chatgpt/signin", {})}>Continue with ChatGPT</button>
-            {catalog.map((entry) => (
-              <button key={entry.id} onClick={() => post("/api/agents/acp", { catalogId: entry.id })}>
-                Add {entry.name}
-              </button>
-            ))}
-            <p>Claude chat and Grok Bot stay in the manual inboxes. somesort does not drive those websites.</p>
-          </div>
-        )}
       </aside>
 
       <main className="conversation">
@@ -149,6 +144,20 @@ export function App() {
               </span>
             </h1>
             <p>{selected.detail}</p>
+            {selected.provider === "chatgpt" && selected.connection !== "connected" && (
+              <button className="inline-action" disabled={busy} onClick={() => post("/api/chatgpt/signin", {})}>
+                Continue with ChatGPT
+              </button>
+            )}
+            {selected.provider === "acp" && selected.connection !== "connected" && (
+              <button
+                className="inline-action"
+                disabled={busy}
+                onClick={() => post("/api/agents/connect", { agentId: selected.id })}
+              >
+                Connect {selected.name}
+              </button>
+            )}
           </div>
           <div className="top-actions">
             <button className={filter === "all" ? "chip on" : "chip"} onClick={() => setFilter("all")}>
@@ -208,33 +217,38 @@ export function App() {
               Send
             </button>
             <label className="handoff-label">
-              Hand off to
-              <select value={handoffTo} onChange={(event) => setHandoffTo(event.target.value)}>
-                {state.agents
-                  .filter((agent) => agent.id !== selected.id)
-                  .map((agent) => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.name}
-                    </option>
-                  ))}
+              <select value={exchange} onChange={(event) => setExchange(event.target.value as "consult" | "handoff")}>
+                <option value="consult">Consult</option>
+                <option value="handoff">Hand off to</option>
+              </select>
+              <select value={targetId} onChange={(event) => setHandoffTo(event.target.value)}>
+                {others.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
               </select>
             </label>
             <input
               value={handoffTask}
               onChange={(event) => setHandoffTask(event.target.value)}
-              placeholder="Handoff task"
+              placeholder={exchange === "consult" ? "Question for the other agent" : "Task to hand off"}
             />
             <button
               type="button"
               className="ghost"
-              disabled={busy || !handoffTask.trim()}
+              disabled={busy || !handoffTask.trim() || !targetId}
               onClick={() => {
                 const task = handoffTask;
                 setHandoffTask("");
-                void post("/api/handoff", { fromId: selected.id, toId: handoffTo, task });
+                if (exchange === "consult") {
+                  void post("/api/consult", { fromId: selected.id, toId: targetId, question: task });
+                } else {
+                  void post("/api/handoff", { fromId: selected.id, toId: targetId, task });
+                }
               }}
             >
-              Hand off
+              {exchange === "consult" ? "Consult" : "Hand off"}
             </button>
           </div>
         </form>
@@ -249,6 +263,16 @@ export function App() {
               void post("/api/manual-reply", { agentId: selected.id, text });
             }}
           >
+            {selected.id === "manual-grok-bot" && (
+              <button
+                type="button"
+                className="ghost"
+                disabled={busy}
+                onClick={() => post("/api/manual/open", { agentId: selected.id, text: draft || state.workspace.goal })}
+              >
+                Open in Grok Bot
+              </button>
+            )}
             <label>Paste the reply from {selected.name}</label>
             <textarea value={manualReply} onChange={(event) => setManualReply(event.target.value)} rows={3} />
             <button type="submit" disabled={busy || !manualReply.trim()}>
@@ -316,8 +340,16 @@ export function App() {
             {state.handoffs.map((handoff) => (
               <li key={handoff.id}>
                 <strong>{nameOf(state, handoff.fromId)}</strong> → <strong>{nameOf(state, handoff.toId)}</strong>
-                <span>{statusLabel(handoff.status)}</span>
+                <span>
+                  {handoff.kind === "consult" ? "Consult" : "Handoff"} · {statusLabel(handoff.status)}
+                </span>
                 <p>{handoff.task}</p>
+                {handoff.workspaceSnapshot && (
+                  <p>
+                    Workspace traveled: {handoff.workspaceSnapshot.goal || "no goal"},{" "}
+                    {handoff.workspaceSnapshot.notes.length} notes, {handoff.workspaceSnapshot.files.length} files
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -352,6 +384,59 @@ export function App() {
         </section>
 
       </aside>
+
+      {showAdd && (
+        <div className="modal" role="dialog" aria-label="Add agent">
+          <div className="modal-card">
+            <header>
+              <h2>Add agent</h2>
+              <button className="ghost" onClick={() => setShowAdd(false)}>
+                Close
+              </button>
+            </header>
+            <article className="connect-card">
+              <strong>ChatGPT</strong>
+              <p>
+                {state.chatgpt.connected
+                  ? "Signed in. Messages use your ChatGPT plan through the official Responses API."
+                  : "Not signed in. Continue with ChatGPT opens the official sign-in. somesort does not ask for an API key."}
+              </p>
+              <button disabled={busy} onClick={() => post("/api/chatgpt/signin", {})}>
+                Continue with ChatGPT
+              </button>
+            </article>
+            {catalog.map((entry) => {
+              const added = state.agents.find((agent) => agent.id === entry.id);
+              return (
+                <article key={entry.id} className="connect-card">
+                  <strong>{entry.name}</strong>
+                  <p>{entry.status}</p>
+                  <p>{entry.installHint}</p>
+                  {!added ? (
+                    <button disabled={busy} onClick={() => post("/api/agents/acp", { catalogId: entry.id })}>
+                      Add {entry.name}
+                    </button>
+                  ) : (
+                    <button
+                      disabled={busy || added.connection === "connected"}
+                      onClick={() => post("/api/agents/connect", { agentId: entry.id })}
+                    >
+                      {added.connection === "connected" ? "Connected" : `Connect ${entry.name}`}
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+            <article className="connect-card">
+              <strong>Claude chat and Grok Bot</strong>
+              <p>
+                These stay manual. Claude consumer chat has no supported outside login for this app. Grok Bot has no
+                chat API that can send a message and read the reply. somesort does not drive those websites.
+              </p>
+            </article>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -385,6 +470,26 @@ function groupAgents(agents: Agent[]) {
 
 function nameOf(state: AppState, id: string) {
   return state.agents.find((agent) => agent.id === id)?.name || id;
+}
+
+function statusText(connection: string) {
+  if (connection === "demo") return "Demo";
+  if (connection === "connected") return "Connected";
+  if (connection === "connecting") return "Connecting";
+  if (connection === "manual") return "Manual";
+  if (connection === "error") return "Needs attention";
+  return "Not connected";
+}
+
+function usageGlance(state: AppState, agentId: string) {
+  const usage = state.usage.find((item) => item.agentId === agentId);
+  if (!usage) return "0 sent";
+  const messages = `${usage.messagesSent} sent`;
+  if (usage.limitErrors.length > 0) return `${messages} · limit hit`;
+  if (usage.tokenSource === "provider") {
+    return `${messages} · ${(usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)} tokens`;
+  }
+  return messages;
 }
 
 function statusLabel(status: string) {
