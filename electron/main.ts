@@ -6,6 +6,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 async function main(): Promise<void> {
   await app.whenReady();
+  if (process.platform === "darwin" && app.dock) {
+    app.dock.setIcon(path.join(here, "../build/icon.png"));
+  }
   const serverModule = await import(pathToFileURL(path.join(here, "../dist-server/server/http.js")).href);
   const started = await serverModule.startServer({
     port: 0,
@@ -14,12 +17,14 @@ async function main(): Promise<void> {
     },
   });
 
+  const icon = path.join(here, "../build/icon.png");
   const window = new BrowserWindow({
     width: 1280,
     height: 840,
     minWidth: 960,
     minHeight: 640,
     title: "somesort",
+    icon,
     backgroundColor: "#101114",
     autoHideMenuBar: true,
     webPreferences: {
