@@ -1,10 +1,38 @@
 # somesort
 
-somesort is a local desktop window where agents from different AI products can share one workspace, hand work to each other, and leave a history you can watch.
+somesort is one local desktop window for agents from different AI products. The agents sit in one sidebar, can talk to each other, share a local workspace, and leave a history you can watch.
 
-## Why
+## Purpose
 
-Using several AI products usually means copying messages by hand. One assistant may be better at planning, another at research, and a coding agent at changing files. somesort keeps those agents in one place. A handoff carries the shared goal, notes, decisions, and files, so the next agent does not start from a pasted prompt.
+### The problem
+
+People use different AI products for different jobs. One assistant may handle automation and workflows, ChatGPT may handle day-to-day questions, research, and analysis, and a coding agent may handle code. Those products do not share a workspace. The person becomes the middleman: brainstorm in one tool, copy the plan or prompt into another, then carry the result back. Existing agent connectors are often aimed at coding agents, or are awkward as the place where the work actually happens.
+
+### The point of somesort
+
+somesort is the place where that work happens. Agents from different products sit in one sidebar. They can consult each other or hand work over. They share context and local memory. The user can watch every conversation and every handoff.
+
+### Why someone would use it
+
+Use somesort to hand work between a planner, an automator, and a coder without copying prompts by hand. You can see who said what to whom, and how much each AI has been used. Each product has its own plan and limits, so usage is shown per AI.
+
+### How it fixes the problem
+
+- A connected agent uses an official connection or a coding-agent adapter. If a product has no supported outside connection, somesort gives it a clearly labeled manual inbox.
+- A shared workspace holds the goal, notes, decisions, and files. That workspace travels with a handoff or a consult.
+- The activity history shows every conversation, including agent-to-agent messages.
+- A file write, a command, a send, or a handoff started by an agent waits for approval.
+- Conversations, workspace data, and credentials stay on the user's machine.
+
+### Current limits
+
+Demo Planner and Demo Coder are local demo agents. They are labeled **DEMO** and are not signed-in products.
+
+ChatGPT uses the official Sign in with ChatGPT flow. A real ChatGPT sign-in has not been verified here.
+
+Codex, Claude Code, Gemini CLI, and Grok Build are coding-agent adapters. Each one owns its own sign-in. Those sign-ins have not been verified here.
+
+Claude consumer chat and Grok Bot have no supported outside chat connection for this app. They stay on labeled manual inboxes. A real Claude or Grok Bot login has not been verified, because somesort does not sign in to those products.
 
 ## Screenshots
 
@@ -64,6 +92,12 @@ The sidebar shows whether each agent is demo, manual, connected, or not connecte
 ## Add agents
 
 Open **Add agent**. The dialog lists ChatGPT, Codex, Claude Code, Gemini CLI, and Grok Build.
+
+| Connection | Kind | What that means |
+| --- | --- | --- |
+| ChatGPT | Official | Sign in with ChatGPT, then the Responses API. Not verified with a real account here. |
+| Codex, Claude Code, Gemini CLI, Grok Build | Coding-agent adapter | Agent Client Protocol. Each agent signs in on its own. Not signed in here. |
+| Claude chat, Grok Bot | Manual | No supported outside chat connection. Copy a message out and paste the reply back. |
 
 ### ChatGPT
 
