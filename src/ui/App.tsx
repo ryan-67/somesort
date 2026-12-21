@@ -26,6 +26,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [signInUrl, setSignInUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [savedProfile, setSavedProfile] = useState(false);
   const [filter, setFilter] = useState<"all" | "agent">("all");
   const threadRef = useRef<HTMLDivElement>(null);
   const snappingThread = useRef(false);
@@ -50,6 +51,7 @@ export function App() {
     if (!selected) return;
     setRoleDraft(selected.assignment || "");
     setInstructionsDraft(selected.instructions || "");
+    setSavedProfile(false);
   }, [selected?.id]);
   const groups = useMemo(() => groupAgents(state?.agents ?? []), [state]);
   useEffect(() => {
@@ -139,8 +141,8 @@ export function App() {
     event.preventDefault();
     if (!selected || !draft.trim()) return;
     const text = draft;
-    setDraft("");
-    await post("/api/message", { agentId: selected.id, text });
+    const sent = await post("/api/message", { agentId: selected.id, text });
+    if (sent) setDraft("");
   }
 
   if (!state || !selected) {
@@ -183,7 +185,7 @@ export function App() {
                   <span className="agent-name">{agent.name}</span>
                   <span className="agent-meta">
                     <i className={`dot ${agent.connection}`} />
-                    {statusText(agent.connection)} · {usageGlance(state, agent.id)}
+                    {statusText(agent)} · {usageGlance(state, agent.id)}
                   </span>
                 </span>
               </button>
@@ -277,17 +279,7 @@ export function App() {
               All activity is the monitor. It shows every conversation, including consults, handoffs, and pasted manual replies.
             </div>
           )}
-          {visibleMessages.length === 0 && (
-            <div className="empty first-run">
-              <strong>Start here</strong>
-              <ol>
-                <li>Set a role and instructions for the selected agent in the right panel, then save.</li>
-                <li>Open Add agent and choose Continue with ChatGPT, or add a coding agent. Claude and Grok Bot stay manual.</li>
-                <li>Send one message. Agents can continue the collaboration from their saved roles. You do not need to press Consult for every turn.</li>
-              </ol>
-              <p>Demo Planner and Demo Coder are local demos. Send Demo Planner a message to watch a short collaboration. Approve a file write if one appears.</p>
-            </div>
-          )}
+          {visibleMessages.length === 0 && <FirstRun agent={selected} connected={state.chatgpt.connected} />}
           {visibleMessages.map((message) => (
             <MessageBubble key={message.id} message={message} />
           ))}
@@ -407,16 +399,17 @@ export function App() {
           />
           <button
             disabled={busy || !roleDraft.trim() || !instructionsDraft.trim()}
-            onClick={() =>
-              post("/api/agents/profile", {
+            onClick={() => {
+              void post("/api/agents/profile", {
                 agentId: selected.id,
                 assignment: roleDraft,
                 instructions: instructionsDraft,
-              })
-            }
+              }).then((saved) => setSavedProfile(saved));
+            }}
           >
             Save role and instructions
           </button>
+          {savedProfile && <p className="muted">Saved. The next message to {selected.name} uses this role and these instructions.</p>}
         </section>
 
         <section>
@@ -494,8 +487,9 @@ export function App() {
         <section>
           <h2>Usage</h2>
           <p className="muted">Only measured counts. No remaining quota is estimated.</p>
-          {state.usage.map((item) => {
-            const agent = state.agents.find((entry) => entry.id === item.agentId);
+          {state.agents.map((agent) => {
+            const item = state.usage.find((entry) => entry.agentId === agent.id);
+            if (!item) return null;
             return (
               <div key={item.agentId} className={item.agentId === selected.id ? "usage on" : "usage"}>
                 <strong>{agent?.name || item.agentId}</strong>
@@ -619,13 +613,57 @@ function nameOf(state: AppState, id: string) {
   return state.agents.find((agent) => agent.id === id)?.name || id;
 }
 
-function statusText(connection: string) {
-  if (connection === "demo") return "Demo";
-  if (connection === "connected") return "Connected";
-  if (connection === "connecting") return "Connecting";
-  if (connection === "manual") return "Manual";
-  if (connection === "error") return "Needs attention";
+function statusText(agent: Agent) {
+  if (agent.connection === "demo") return "Demo";
+  if (agent.connection === "connected") return "Connected";
+  if (agent.connection === "connecting") return "Connecting";
+  if (agent.connection === "manual") return "Manual";
+  if (agent.connection === "error") return "Needs attention";
+  if (agent.provider === "chatgpt") return "Not signed in";
   return "Not connected";
+}
+
+function FirstRun({ agent, connected }: { agent: Agent; connected: boolean }) {
+  if (agent.provider === "chatgpt") {
+    return (
+      <div className="empty first-run">
+        <strong>ChatGPT in this hub</strong>
+        <ol>
+          <li>{connected ? "ChatGPT is signed in." : "Choose Continue with ChatGPT and finish the OpenAI sign-in."}</li>
+          <li>Save a role and instructions for ChatGPT. Name the other agent that should take the next step.</li>
+          <li>Send one message. ChatGPT receives that role, those instructions, and the other agents' roles.</li>
+          <li>If the reply addresses another agent, the turn appears in All activity. A file write, a command, or a send still waits for approval.</li>
+        </ol>
+      </div>
+    );
+  }
+  if (agent.provider === "manual") {
+    return (
+      <div className="empty first-run">
+        <strong>{agent.name} is a manual inbox</strong>
+        <p>somesort prepares the outgoing message. Copy it into {agent.name}, then paste the reply back. This product is not signed in here.</p>
+      </div>
+    );
+  }
+  if (agent.provider === "demo") {
+    return (
+      <div className="empty first-run">
+        <strong>Start here</strong>
+        <ol>
+          <li>Set a role and instructions for the selected agent in the right panel, then save.</li>
+          <li>Open Add agent and choose Continue with ChatGPT, or add a coding agent. Claude and Grok Bot stay manual.</li>
+          <li>Send one message. Agents can continue the collaboration from their saved roles. You do not need to press Consult for every turn.</li>
+        </ol>
+        <p>Demo Planner and Demo Coder are local demos. Send Demo Planner a message to watch a short collaboration. Approve a file write if one appears.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="empty first-run">
+      <strong>{agent.name}</strong>
+      <p>Save a role and instructions, connect {agent.name} if it is not connected, then send one message. A file write, a command, or a send waits for approval.</p>
+    </div>
+  );
 }
 
 function usageGlance(state: AppState, agentId: string) {
@@ -682,6 +720,7 @@ function keepWholeBubbles(thread: HTMLElement, prefer: "bottom" | "nearest") {
     const distance = Math.abs(candidate - (prefer === "bottom" ? maxScroll : current));
     const showsLatest = prefer !== "bottom" || lastBubbleVisible(thread);
     if (!showsLatest) continue;
+    if (prefer === "nearest" && distance > 180) continue;
     if (clips < bestClips || (clips === bestClips && distance < bestDistance)) {
       best = candidate;
       bestClips = clips;
@@ -689,6 +728,20 @@ function keepWholeBubbles(thread: HTMLElement, prefer: "bottom" | "nearest") {
     }
   }
   thread.scrollTop = best ?? current;
+  const view = thread.getBoundingClientRect();
+  const topPartial = [...thread.querySelectorAll<HTMLElement>(".bubble")].find((bubble) => {
+    const rect = bubble.getBoundingClientRect();
+    return rect.height <= view.height - 8 && rect.top < view.top - 1 && rect.bottom > view.top + 1;
+  });
+  if (topPartial) {
+    const rect = topPartial.getBoundingClientRect();
+    const next = thread.scrollTop + (rect.bottom - view.top + 4);
+    const limit = thread.scrollHeight - thread.clientHeight;
+    const last = [...thread.querySelectorAll<HTMLElement>(".bubble")].at(-1)?.getBoundingClientRect();
+    if (next <= limit + 1 && (!last || last.bottom - (next - thread.scrollTop) >= view.top)) {
+      thread.scrollTop = next;
+    }
+  }
   hidePartialBubbles(thread);
 }
 

@@ -50,7 +50,7 @@ export function directiveInstructions(agentIds: string[]): string {
     '{"type":"handoff","toAgentId":"AGENT_ID","task":"..."}',
     "```",
     `Known agent ids: ${agentIds.join(", ") || "(none yet)"}.`,
-    "A message to another agent is routed with the shared workspace. A file write, a command, or a send waits for the user to approve it.",
+    "A message to another agent is routed with the shared workspace and shown in the activity history. A file write, a command, or a send waits for the user to approve it.",
     "Do not claim a remaining plan quota. If you do not know a limit, say so.",
   ].join("\n");
 }

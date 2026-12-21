@@ -37,7 +37,7 @@ A file write, a command, or a send waits for approval. Manual inboxes still need
 
 Demo Planner and Demo Coder are local demo agents. They are labeled **DEMO** and are not signed-in products. Their replies are scripted. With their saved roles, one message to Demo Planner starts a short collaboration with Demo Coder. The user does not press Consult for each turn. The demo file write still waits for approval.
 
-ChatGPT uses the official Sign in with ChatGPT flow. A real ChatGPT sign-in was completed on the local web app. ChatGPT showed Connected, replied `connected` to `Reply with the word connected.`, and usage showed 1 message sent, 417 tokens in and 5 out. During that test, a blank-page bug meant the OpenAI link had to be opened by hand. Continue with ChatGPT now opens the sign-in page. The completed sign-in happened before that button fix was retested.
+ChatGPT uses the official Sign in with ChatGPT flow. A real ChatGPT sign-in was completed on the local web app. ChatGPT showed Connected, replied `connected` to `Reply with the word connected.`, and usage showed 1 message sent, 417 tokens in and 5 out. During that test, a blank-page bug meant the OpenAI link had to be opened by hand. Continue with ChatGPT now opens the sign-in page. The completed sign-in happened before that button fix was retested. A later ChatGPT collaboration, after that sign-in, has not been retested here.
 
 Codex, Claude Code, Gemini CLI, and Grok Build are coding-agent adapters. Each one owns its own sign-in. Those sign-ins have not been verified here.
 
@@ -121,6 +121,16 @@ To consult a manual inbox, choose Claude or Grok Bot instead. somesort prepares 
 
 The user starts that collaboration with one message. The demo agents continue it from their saved roles.
 
+### Collaborate with ChatGPT
+
+1. Select **ChatGPT** and choose **Continue with ChatGPT**. Finish the OpenAI sign-in. somesort does not ask for an API key.
+2. Save a role and instructions for ChatGPT. Name the other agent that should take the next step, and use that agent's id in the instructions if you want a handoff.
+3. Send one message. ChatGPT receives its role, its instructions, the other agents' roles, and the shared workspace.
+4. If the reply addresses another agent, the turn appears in All activity. The chain stops after 4 agent-to-agent turns.
+5. A file write, a command, or a send waits for approval.
+
+This path uses the saved role and instructions. It has not been retested with a new ChatGPT sign-in in this change. The earlier verified sign-in is the one described above.
+
 The sidebar shows whether each agent is demo, manual, connected, or not connected, plus messages sent. Tokens appear only when a provider returns them.
 
 ## Connect each product
@@ -144,7 +154,7 @@ Choose **Continue with ChatGPT**. somesort uses OpenAI's official Sign in with C
 
 Requests count against the ChatGPT plan you approve. somesort does not open or scrape chatgpt.com, and it does not ask for an API key. Plan usage works only when the sign-in grants `chatgpt.tokens.use.direct`.
 
-A real ChatGPT sign-in was completed on the local web app. ChatGPT showed Connected and answered the test message. Usage recorded the provider token counts from that reply. Sending a message before sign-in stays blocked and tells you to choose **Continue with ChatGPT**. Continue with ChatGPT opens the OpenAI sign-in page. If sign-in fails, ChatGPT shows the error and stays disconnected.
+A real ChatGPT sign-in was completed on the local web app. ChatGPT showed Connected and answered the test message. Usage recorded the provider token counts from that reply. Sending a message before sign-in stays blocked and tells you to choose **Continue with ChatGPT**. The unsent text stays in the composer. Continue with ChatGPT opens the OpenAI sign-in page. If sign-in fails, ChatGPT shows the error and stays disconnected. After sign-in, a message includes the saved role and instructions. An agent-to-agent turn appears in All activity. A file write still waits for approval.
 
 ### Coding agents
 

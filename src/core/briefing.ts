@@ -43,7 +43,8 @@ export function defaultProfile(agent: Pick<Agent, "id" | "name" | "role" | "prov
   }
   return {
     assignment: "Planner",
-    instructions: "Plan the work from the shared goal. Ask another agent when their role fits the next step.",
+      instructions:
+        "Plan the work from the shared goal. Ask another agent when their role fits the next step. A file write, a command, or a send waits for the user to approve it.",
   };
 }
 
@@ -73,6 +74,6 @@ export function agentBriefing(agent: Agent, agents: Agent[]): string {
     ...(others.length
       ? others.map((item) => `- ${item.id}: ${item.name}, role ${item.assignment}`)
       : ["- (none yet)"]),
-    "If the next step belongs to another agent, address that agent. somesort will route the message and attach the shared workspace.",
+    "If the next step belongs to another agent, address that agent with a handoff directive and that agent's id. somesort will route the message, attach the shared workspace, and show the turn in All activity.",
   ].join("\n");
 }
