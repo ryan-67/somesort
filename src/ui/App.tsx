@@ -27,6 +27,7 @@ export function App() {
   const [signInUrl, setSignInUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [savedProfile, setSavedProfile] = useState(false);
+  const [bootError, setBootError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "agent">("all");
   const threadRef = useRef<HTMLDivElement>(null);
   const snappingThread = useRef(false);
@@ -37,7 +38,11 @@ export function App() {
     source.onmessage = (event) => {
       const next = JSON.parse(event.data) as AppState;
       setState(next);
+      setBootError(null);
       setGoalDraft((current) => current || next.workspace.goal);
+    };
+    source.onerror = () => {
+      setBootError((current) => current ?? "somesort could not connect to the local server. Start it with npm start or npm run web, then reload.");
     };
     fetch("/api/catalog")
       .then((response) => response.json())
@@ -146,7 +151,7 @@ export function App() {
   }
 
   if (!state || !selected) {
-    return <div className="boot">Starting somesort…</div>;
+    return <div className="boot">{bootError || "Starting somesort…"}</div>;
   }
 
   const usage = state.usage.find((item) => item.agentId === selected.id);
