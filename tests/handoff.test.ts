@@ -69,4 +69,24 @@ describe("handoff", () => {
       await cleanup();
     }
   });
+
+  it("refuses a handoff to ChatGPT until the user signs in", async () => {
+    const { engine, cleanup } = await withEngine();
+    try {
+      await expect(
+        engine.requestHandoff({
+          fromId: "demo-planner",
+          toId: "chatgpt",
+          task: "Review the plan",
+          initiatedBy: "user",
+        }),
+      ).rejects.toThrow(/not signed in/i);
+      const state = engine.snapshot();
+      expect(state.handoffs).toHaveLength(0);
+      expect(state.agents.find((agent) => agent.id === "chatgpt")?.connection).toBe("disconnected");
+      expect(state.usage.find((item) => item.agentId === "chatgpt")?.messagesSent).toBe(0);
+    } finally {
+      await cleanup();
+    }
+  });
 });
