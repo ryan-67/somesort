@@ -28,6 +28,8 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<"all" | "agent">("all");
   const threadRef = useRef<HTMLDivElement>(null);
+  const snappingThread = useRef(false);
+  const snapTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const source = new EventSource("/api/events");
@@ -61,7 +63,12 @@ export function App() {
       } else {
         thread.scrollTop = thread.scrollHeight;
       }
-      thread.scrollTop = thread.scrollHeight;
+      snappingThread.current = true;
+      keepWholeBubbles(thread, "bottom");
+      hidePartialBubbles(thread);
+      window.setTimeout(() => {
+        snappingThread.current = false;
+      }, 250);
     });
     return () => cancelAnimationFrame(frame);
   }, [state?.messages.length, state?.approvals.length, selectedId, filter, error]);
@@ -225,7 +232,7 @@ export function App() {
 
         {state.approvals.length > 0 && (
           <div className="approvals">
-            {state.approvals.map((approval) => (
+            {state.approvals.slice(0, 1).map((approval) => (
               <article key={approval.id} className="approval">
                 <strong>Waiting for you: {approval.title}</strong>
                 <div>
@@ -242,10 +249,29 @@ export function App() {
                 </div>
               </article>
             ))}
+            {state.approvals.length > 1 && (
+              <p className="muted">{state.approvals.length - 1} more approval{state.approvals.length === 2 ? "" : "s"} waiting after this one.</p>
+            )}
           </div>
         )}
 
-        <div className="thread" ref={threadRef}>
+        <div
+          className="thread"
+          ref={threadRef}
+          onScroll={(event) => {
+            if (snappingThread.current) return;
+            const thread = event.currentTarget;
+            hidePartialBubbles(thread);
+            if (snapTimer.current) window.clearTimeout(snapTimer.current);
+            snapTimer.current = window.setTimeout(() => {
+              snappingThread.current = true;
+              keepWholeBubbles(thread, "nearest");
+              window.setTimeout(() => {
+                snappingThread.current = false;
+              }, 250);
+            }, 90);
+          }}
+        >
           {filter === "all" && (
             <div className="monitor">
               All activity is the monitor. It shows every conversation, including consults, handoffs, and pasted manual replies.
@@ -611,6 +637,72 @@ function usageGlance(state: AppState, agentId: string) {
     return `${messages} · ${(usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)} tokens`;
   }
   return messages;
+}
+
+function clippedCount(thread: HTMLElement) {
+  const bounds = thread.getBoundingClientRect();
+  return [...thread.querySelectorAll<HTMLElement>(".bubble")].filter((bubble) => {
+    const rect = bubble.getBoundingClientRect();
+    if (rect.height > bounds.height - 8) return false;
+    const cutTop = rect.top < bounds.top - 1 && rect.bottom > bounds.top + 1;
+    const cutBottom = rect.top < bounds.bottom - 1 && rect.bottom > bounds.bottom + 1;
+    return cutTop || cutBottom;
+  }).length;
+}
+
+function lastBubbleVisible(thread: HTMLElement) {
+  const last = [...thread.querySelectorAll<HTMLElement>(".bubble")].at(-1);
+  if (!last) return true;
+  const bounds = thread.getBoundingClientRect();
+  const rect = last.getBoundingClientRect();
+  return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+}
+
+function keepWholeBubbles(thread: HTMLElement, prefer: "bottom" | "nearest") {
+  if (!clippedCount(thread)) {
+    hidePartialBubbles(thread);
+    return;
+  }
+  const current = thread.scrollTop;
+  const maxScroll = thread.scrollHeight - thread.clientHeight;
+  const bounds = thread.getBoundingClientRect();
+  const candidates = new Set<number>([current, 0, maxScroll]);
+  for (const bubble of thread.querySelectorAll<HTMLElement>(".bubble")) {
+    const rect = bubble.getBoundingClientRect();
+    candidates.add(Math.min(maxScroll, Math.max(0, current + (rect.top - bounds.top))));
+    candidates.add(Math.min(maxScroll, Math.max(0, current + (rect.bottom - bounds.bottom))));
+  }
+
+  let best: number | null = null;
+  let bestClips = Number.POSITIVE_INFINITY;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    thread.scrollTop = candidate;
+    const clips = clippedCount(thread);
+    const distance = Math.abs(candidate - (prefer === "bottom" ? maxScroll : current));
+    const showsLatest = prefer !== "bottom" || lastBubbleVisible(thread);
+    if (!showsLatest) continue;
+    if (clips < bestClips || (clips === bestClips && distance < bestDistance)) {
+      best = candidate;
+      bestClips = clips;
+      bestDistance = distance;
+    }
+  }
+  thread.scrollTop = best ?? current;
+  hidePartialBubbles(thread);
+}
+
+function hidePartialBubbles(thread: HTMLElement) {
+  const bounds = thread.getBoundingClientRect();
+  for (const bubble of thread.querySelectorAll<HTMLElement>(".bubble")) {
+    const rect = bubble.getBoundingClientRect();
+    const visible = rect.bottom > bounds.top && rect.top < bounds.bottom;
+    const clipped =
+      visible &&
+      rect.height <= bounds.height - 8 &&
+      (rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1);
+    bubble.classList.toggle("partial", clipped);
+  }
 }
 
 function manualTargets(state: AppState, selected: Agent) {

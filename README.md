@@ -31,7 +31,7 @@ Use somesort so agents from different products can work in one place, and so the
 
 The user still starts the work by sending a message. Consult and Hand off remain available when the user wants to start an exchange directly. A collaboration started by an agent stops after 4 agent-to-agent turns.
 
-`npm install` and `npm start` are the install path on Windows, macOS, and Linux. A Linux AppImage and `.deb` can be built with `npm run pack:linux`. Windows and macOS packages were not produced in this Linux environment, and no package is signed. The packaged app uses the default Electron icon.
+`npm install` and `npm start` are the install path on Windows, macOS, and Linux. CI builds a Linux AppImage and `.deb`, a Windows installer, and a macOS disk image. Those packages are unsigned, and CI does not publish a release.
 
 A file write, a command, or a send waits for approval. Manual inboxes still need the user to copy a message out and paste the reply back. somesort does not treat a manual inbox as an automatic agent.
 
@@ -93,7 +93,7 @@ npm run pack:win
 npm run pack:mac
 ```
 
-`pack:linux` writes a Linux AppImage and `.deb` under `release/`. A Windows package needs a Windows machine, or Wine and NSIS. A macOS package needs a Mac. This Linux environment can build the Linux package. It cannot produce a signed Windows or macOS package.
+`pack:linux` writes a Linux AppImage and `.deb` under `release/`. `pack:win` writes a Windows installer. `pack:mac` writes a macOS disk image. CI builds each package on the matching runner and does not publish a release. The packages are unsigned. The window and the packages use the somesort icon in `build/icon.png`.
 
 ## Roles and instructions
 
@@ -193,7 +193,7 @@ npm run secret-scan
 npm run build
 ```
 
-CI runs the same checks.
+CI runs the same checks, then builds the Linux, Windows, and macOS packages without publishing a release.
 
 ## Contributing
 
