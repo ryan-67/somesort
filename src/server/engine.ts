@@ -205,7 +205,7 @@ export class Engine {
 
     if (updated.kind === "write_file") {
       if (decision === "denied") {
-        this.addSystem(updated.agentName, "You", `File write denied: ${String(updated.payload.path)}`);
+        this.addSystem(updated.agentName, "You", `File write denied: ${String(updated.payload.path)}`, updated.agentId);
       } else {
         assertApproved(updated);
         const filePath = String(updated.payload.path);
@@ -282,7 +282,7 @@ export class Engine {
     });
 
     const before = this.state.messages.length;
-    const followUps = await this.deliver(to, prompt, "agent");
+    const followUps = await this.deliver(to, prompt, "agent", from);
     await this.routeFollowUps(to, followUps);
     if (to.provider === "manual") {
       this.replaceHandoff(markHandoff(record, "waiting_for_reply"));
@@ -298,16 +298,6 @@ export class Engine {
     } else {
       const reply = [...this.state.messages.slice(before)].reverse().find((message) => message.fromId === to.id);
       if (reply) {
-        this.pushMessage({
-          kind: "agent",
-          fromId: to.id,
-          fromName: to.name,
-          toId: from.id,
-          toName: from.name,
-          text: reply.text,
-          handoffId: record.id,
-          demo: to.provider === "demo",
-        });
         if (from.provider === "manual") {
           this.pushMessage({
             kind: "manual",
@@ -509,6 +499,7 @@ export class Engine {
     agent: Agent,
     prompt: string,
     from: "user" | "agent",
+    replyTo?: Agent,
   ): Promise<Array<{ toAgentId: string; task: string }>> {
     if (this.busy.has(agent.id)) throw new Error(`${agent.name} is still working.`);
     this.busy.add(agent.id);
@@ -549,8 +540,8 @@ export class Engine {
           kind: "agent",
           fromId: agent.id,
           fromName: agent.name,
-          toId: "user",
-          toName: "You",
+          toId: replyTo?.id ?? "user",
+          toName: replyTo?.name ?? "You",
           text: parsed.visibleText || reply.text,
           demo: agent.provider === "demo",
         });
@@ -602,6 +593,8 @@ export class Engine {
           role: message.fromId === agent.id ? ("assistant" as const) : ("user" as const),
           content: message.text,
         }));
+      // The current turn is already in history as the raw message. Send the briefed prompt once.
+      if (history.length) history.pop();
       history.push({ role: "user", content: fullPrompt });
       return streamChatGPTResponse({
         credentials: this.credentials,
@@ -860,7 +853,8 @@ export class Engine {
     this.state.messages.push({ ...input, id: newId("msg"), at: nowIso() });
   }
 
-  private addSystem(fromName: string, toName: string, text: string): void {
+  private addSystem(fromName: string, toName: string, text: string, agentId?: string): void {
+    const agent = agentId ? this.state.agents.find((item) => item.id === agentId) : undefined;
     this.pushMessage({
       kind: "system",
       fromId: "somesort",
@@ -868,6 +862,7 @@ export class Engine {
       toId: "somesort",
       toName,
       text,
+      demo: agent?.provider === "demo",
     });
   }
 

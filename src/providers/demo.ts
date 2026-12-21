@@ -38,7 +38,7 @@ export function demoReply(agent: Agent, prompt: string, workspace: Workspace): P
     if (!looping && prompt.startsWith("Handoff from")) {
       return {
         text: [
-          "DEMO: Demo Coder reported back. I read the shared workspace and the collaboration is complete.",
+          "DEMO: Demo Coder reported back. I read the shared workspace. The collaboration is complete once you approve or deny the file write.",
           `Goal: ${workspace.goal || "(not set)"}`,
           "This reply comes from the local demo agent, not from a signed-in product.",
         ].join("\n"),
@@ -71,12 +71,13 @@ export function demoReply(agent: Agent, prompt: string, workspace: Workspace): P
     return { text: lines.join("\n") };
   }
 
-  if (prompt.startsWith("Consult ")) {
+  if (prompt.startsWith("Consult from")) {
     return {
       text: [
         "DEMO: Consult answer from the local demo coder. This is not a signed-in product.",
         `Goal: ${workspace.goal || "(not set)"}`,
         `Notes in the shared workspace: ${workspace.notes.length}`,
+        `Answer: Keep the shorter draft. It matches the shared goal.`,
         `Question: ${clip(questionFrom(prompt))}`,
       ].join("\n"),
     };
