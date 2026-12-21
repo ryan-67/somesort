@@ -20,7 +20,20 @@ export async function startServer(options: {
     });
   });
 
-  await new Promise<void>((resolve) => server.listen(options.port, "127.0.0.1", resolve));
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", (error: NodeJS.ErrnoException) => {
+      if (error.code === "EADDRINUSE") {
+        reject(
+          new Error(
+            `Port ${options.port} is already in use. Close the other somesort window, or start again with SOMESORT_PORT set to a free port.`,
+          ),
+        );
+        return;
+      }
+      reject(error);
+    });
+    server.listen(options.port, "127.0.0.1", () => resolve());
+  });
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : options.port;
   return { port, close: () => server.close() };

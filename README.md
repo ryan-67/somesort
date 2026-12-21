@@ -79,7 +79,7 @@ npm run build
 npm run web
 ```
 
-Then open the printed local address, usually `http://127.0.0.1:7420`.
+Then open the printed local address, usually `http://127.0.0.1:7420`. If that port is already in use, somesort says so and stops. Start again with `SOMESORT_PORT` set to a free port.
 
 On first launch, somesort creates a data folder at `~/.somesort`. Demo Planner and Demo Coder are already there, labeled **DEMO**. The empty conversation explains how to set roles, connect ChatGPT, and start a collaboration.
 

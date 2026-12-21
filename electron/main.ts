@@ -63,7 +63,10 @@ function isExternalSignInUrl(url: string): boolean {
   return url.startsWith("https://auth.openai.com/") || url.startsWith("grokbot://");
 }
 
-void main();
+void main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : "somesort could not start.");
+  app.quit();
+});
 
 app.on("window-all-closed", () => {
   app.quit();
