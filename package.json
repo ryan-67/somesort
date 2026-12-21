@@ -22,9 +22,9 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "secret-scan": "node scripts/secret-scan.mjs",
-    "pack:linux": "npm run build && electron-builder --linux AppImage deb --x64 --publish never",
-    "pack:win": "npm run build && electron-builder --win nsis --x64 --publish never",
-    "pack:mac": "npm run build && electron-builder --mac dmg --x64 --arm64 --publish never"
+    "pack:linux": "node scripts/require-platform.mjs linux && npm run build && electron-builder --linux AppImage deb --x64 --publish never",
+    "pack:win": "node scripts/require-platform.mjs win32 && npm run build && electron-builder --win nsis --x64 --publish never",
+    "pack:mac": "node scripts/require-platform.mjs darwin && npm run build && electron-builder --mac dmg --x64 --arm64 --publish never"
   },
   "dependencies": {
     "jose": "^6.1.0",
