@@ -210,7 +210,7 @@ button, textarea, input, select {
   white-space: pre-wrap;
   color: #f0dcc4;
   font-size: 13px;
-  max-height: 4.2em;
+  max-height: 8em;
   overflow: auto;
 }
 .approval button {
