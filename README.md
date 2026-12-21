@@ -1,30 +1,36 @@
 # somesort
 
-somesort is one local desktop window for agents from different AI products. The agents sit in one sidebar, can talk to each other, share a local workspace, and leave a history you can watch.
+somesort is a universal hub for multiple AI agents from different products. The agents sit in one local window, share a workspace, and can communicate with each other. The goal is that they operate together from the roles and instructions you set, while you watch the work.
 
 ## Purpose
 
 ### The problem
 
-People use different AI products for different jobs. One assistant may handle automation and workflows, ChatGPT may handle day-to-day questions, research, and analysis, and a coding agent may handle code. Those products do not share a workspace. The person becomes the middleman: brainstorm in one tool, copy the plan or prompt into another, then carry the result back. Existing agent connectors are often aimed at coding agents, or are awkward as the place where the work actually happens.
+People use different AI products for different jobs. One assistant may handle automation and workflows, ChatGPT may handle day-to-day questions, research, and analysis, and a coding agent may handle code. Those products do not share a workspace, and they do not talk to each other. The person has to moderate the workflow and the communication: brainstorm in one tool, copy the plan or prompt into another, then carry the result back. Existing agent connectors are often aimed at coding agents, or are awkward as the place where several agents work together.
 
 ### The point of somesort
 
-somesort is the place where that work happens. Agents from different products sit in one sidebar. They can consult each other or hand work over. They share context and local memory. The user can watch every conversation and every handoff.
+somesort is a universal hub for multiple AI agents from different products. The goal is that the user does not have to moderate and manage the workflow or the communication between those agents. The agents communicate and interact on their own. The user sets up roles and instructions for each agent, and then the agents operate and function together.
+
+The current version is a first step toward that goal. Agents from different products sit in one sidebar, share a local workspace, and can consult each other or hand work over. The user can watch every conversation and every handoff. This version still has the user start or approve some exchanges. A consult starts when the user presses Consult. A handoff started by an agent waits for approval. Agent-directed collaboration from saved roles and instructions is the goal.
 
 ### Why someone would use it
 
-Use somesort to hand work between a planner, an automator, and a coder without copying prompts by hand. You can see who said what to whom, and how much each AI has been used. Each product has its own plan and limits, so usage is shown per AI.
+Use somesort so agents from different products can work in one place, and so the person is no longer the one carrying every message between them. You can see who said what to whom, and how much each AI has been used. Each product has its own plan and limits, so usage is shown per AI. The aim is to set each agent's role and instructions, then let the agents carry the work between themselves.
 
 ### How it fixes the problem
 
 - A connected agent uses an official connection or a coding-agent adapter. If a product has no supported outside connection, somesort gives it a clearly labeled manual inbox.
-- A shared workspace holds the goal, notes, decisions, and files. That workspace travels with a handoff or a consult.
-- The activity history shows every conversation, including agent-to-agent messages.
-- A file write, a command, a send, or a handoff started by an agent waits for approval.
+- A shared workspace holds the goal, notes, decisions, and files. That workspace travels with a handoff or a consult, so the agents work from the same context.
+- An agent can ask to hand work to another agent. The activity history shows every conversation, including agent-to-agent messages.
+- The user can watch the hub. A file write, a command, a send, or a handoff started by an agent waits for approval. The current version still has the user start a consult and approve those exchanges.
 - Conversations, workspace data, and credentials stay on the user's machine.
 
 ### Current limits
+
+The current version does not let the user save a role and instructions for each agent. Sidebar groups such as planner, coder, and manual are fixed labels. Agents do not yet read saved per-agent instructions and then collaborate on their own from those instructions.
+
+The current version still has the user start or approve some exchanges. A consult starts when the user presses Consult. A handoff, file write, command, or send started by an agent waits for approval. Manual inboxes still need the user to copy a message out and paste the reply back. Agent-directed collaboration from saved roles and instructions is the goal.
 
 Demo Planner and Demo Coder are local demo agents. They are labeled **DEMO** and are not signed-in products.
 

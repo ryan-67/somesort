@@ -1,7 +1,7 @@
 {
   "name": "somesort",
   "version": "0.1.0",
-  "description": "A local desktop window where agents from different AI products can share context and hand work to each other.",
+  "description": "A universal hub where AI agents from different products can communicate and work together.",
   "license": "MIT",
   "private": false,
   "type": "module",
