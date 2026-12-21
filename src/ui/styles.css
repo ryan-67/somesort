@@ -210,6 +210,7 @@ button, textarea, input, select {
   font-weight: 650;
 }
 
+.bubble.sliced { visibility: hidden; }
 .thread {
   flex: 1;
   min-height: 0;
@@ -273,7 +274,7 @@ button, textarea, input, select {
 .bubble button.ghost { margin-top: 8px; }
 
 .composer, .manual-inbox { padding: 12px 18px 16px; border-top: 1px solid var(--line); }
-.composer textarea, .manual-inbox textarea, .inspector textarea, .composer input, .composer select {
+.composer textarea, .manual-inbox textarea, .inspector textarea, .inspector input, .composer input, .composer select {
   width: 100%;
   background: #14161b;
   border: 1px solid var(--line);
@@ -320,6 +321,8 @@ button, textarea, input, select {
 .inspector li { margin-bottom: 6px; font-size: 13px; }
 .inspector li span { color: var(--muted); }
 .inspector button { margin-top: 6px; }
+.inspector label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 12px; }
+.inspector input, .inspector textarea { width: 100%; }
 
 .usage {
   display: grid;

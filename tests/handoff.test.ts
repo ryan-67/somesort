@@ -8,6 +8,8 @@ const planner: Agent = {
   id: "demo-planner",
   name: "Demo Planner",
   role: "demo",
+  assignment: "Planner",
+  instructions: "Plan the work, then ask Demo Coder to write the draft.",
   provider: "demo",
   badge: "DEMO",
   connection: "demo",
@@ -18,6 +20,8 @@ const coder: Agent = {
   id: "demo-coder",
   name: "Demo Coder",
   role: "demo",
+  assignment: "Coder",
+  instructions: "Write the draft, then send the result back to Demo Planner.",
   provider: "demo",
   badge: "DEMO",
   connection: "demo",
@@ -37,30 +41,29 @@ describe("handoff", () => {
     });
     const prompt = handoffPrompt(handoff, planner.name);
     expect(handoff.status).toBe("delivered");
+    expect(handoff.workspaceSnapshot.goal).toBe("Compare two plans");
     expect(prompt).toContain("Write the draft");
     expect(prompt).toContain("Compare two plans");
     expect(prompt).toContain("Prefer the shorter path");
   });
 
-  it("holds an agent-initiated handoff until approval and then records history", async () => {
+  it("routes an agent collaboration and records the workspace that traveled with it", async () => {
     const { engine, cleanup } = await withEngine();
     try {
       await engine.setGoal("Finish the demo draft");
-      await engine.sendUserMessage("demo-planner", "Start the handoff");
-      let state = engine.snapshot();
-      expect(state.handoffs[0]?.status).toBe("pending_approval");
-      expect(state.messages.some((message) => message.kind === "handoff")).toBe(false);
-
-      const approval = state.approvals.find((item) => item.kind === "handoff");
-      state = await engine.decide(approval!.id, "approved");
-      const delivered = state.handoffs.find((item) => item.status === "delivered");
-      expect(delivered).toBeTruthy();
-      const history = state.messages.find((message) => message.kind === "handoff");
-      expect(history?.fromName).toBe("Demo Planner");
-      expect(history?.toName).toBe("Demo Coder");
+      const state = await engine.sendUserMessage("demo-planner", "Start the handoff");
+      expect(state.approvals.some((item) => item.kind === "handoff")).toBe(false);
+      const delivered = state.handoffs.find((item) => item.fromId === "demo-planner" && item.toId === "demo-coder");
+      expect(delivered?.status).toBe("delivered");
+      const history = state.messages.find(
+        (message) => message.kind === "handoff" && message.fromName === "Demo Planner" && message.toName === "Demo Coder",
+      );
       expect(history?.text).toContain("Finish the demo draft");
       expect(state.workspace.notes.some((note) => note.author === "Demo Planner")).toBe(true);
-      expect(state.usage.find((item) => item.agentId === "demo-planner")?.messagesSent).toBe(1);
+      expect(state.messages.some((message) => message.fromName === "Demo Coder" && message.toName === "Demo Planner")).toBe(
+        true,
+      );
+      expect(state.usage.find((item) => item.agentId === "demo-planner")?.messagesSent).toBeGreaterThanOrEqual(1);
       expect(state.usage.find((item) => item.agentId === "demo-coder")?.messagesSent).toBe(1);
     } finally {
       await cleanup();

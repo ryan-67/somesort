@@ -19,6 +19,8 @@ export function App() {
   const [exchange, setExchange] = useState<"consult" | "handoff">("consult");
   const [goalDraft, setGoalDraft] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
+  const [roleDraft, setRoleDraft] = useState("");
+  const [instructionsDraft, setInstructionsDraft] = useState("");
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [showAdd, setShowAdd] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +44,11 @@ export function App() {
   }, []);
 
   const selected = state?.agents.find((agent) => agent.id === selectedId) ?? state?.agents[0];
+  useEffect(() => {
+    if (!selected) return;
+    setRoleDraft(selected.assignment || "");
+    setInstructionsDraft(selected.instructions || "");
+  }, [selected?.id]);
   const groups = useMemo(() => groupAgents(state?.agents ?? []), [state]);
   useEffect(() => {
     const thread = threadRef.current;
@@ -55,6 +62,11 @@ export function App() {
         thread.scrollTop = thread.scrollHeight;
       }
       hideSlicedBubble(thread);
+      const last = [...thread.querySelectorAll(".bubble")].at(-1);
+      if (last && last.getBoundingClientRect().bottom > thread.getBoundingClientRect().bottom - 4) {
+        thread.scrollTop = thread.scrollHeight;
+      }
+      markSlicedBubbles(thread);
     });
     return () => cancelAnimationFrame(frame);
   }, [state?.messages.length, state?.approvals.length, selectedId, filter]);
@@ -187,7 +199,7 @@ export function App() {
                 {selected.badge}
               </span>
             </h1>
-            <p>{selected.detail}</p>
+            <p>{selected.assignment ? `${selected.assignment}. ${selected.detail}` : selected.detail}</p>
             {selected.provider === "chatgpt" && selected.connection !== "connected" && (
               <button className="inline-action" disabled={busy} onClick={() => void startChatGPTSignIn()}>
                 Continue with ChatGPT
@@ -242,7 +254,7 @@ export function App() {
           </div>
         )}
 
-        <div className="thread" ref={threadRef}>
+        <div className="thread" ref={threadRef} onScroll={(event) => markSlicedBubbles(event.currentTarget)}>
           {visibleMessages.length === 0 && (
             <div className="empty">
               {filter === "all"
@@ -356,6 +368,31 @@ export function App() {
       </main>
 
       <aside className="inspector">
+        <section>
+          <h2>Role and instructions</h2>
+          <p className="muted">Saved on this machine. {selected.name} sees this role, these instructions, and the other agents' roles.</p>
+          <label>Role</label>
+          <input value={roleDraft} onChange={(event) => setRoleDraft(event.target.value)} />
+          <label>Instructions</label>
+          <textarea
+            value={instructionsDraft}
+            onChange={(event) => setInstructionsDraft(event.target.value)}
+            rows={5}
+          />
+          <button
+            disabled={busy || !roleDraft.trim() || !instructionsDraft.trim()}
+            onClick={() =>
+              post("/api/agents/profile", {
+                agentId: selected.id,
+                assignment: roleDraft,
+                instructions: instructionsDraft,
+              })
+            }
+          >
+            Save role and instructions
+          </button>
+        </section>
+
         <section>
           <h2>Shared workspace</h2>
           <label>Goal</label>
@@ -565,6 +602,16 @@ function usageGlance(state: AppState, agentId: string) {
     return `${messages} · ${(usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)} tokens`;
   }
   return messages;
+}
+
+function markSlicedBubbles(thread: HTMLElement) {
+  const bounds = thread.getBoundingClientRect();
+  for (const bubble of thread.querySelectorAll(".bubble")) {
+    const rect = bubble.getBoundingClientRect();
+    const slicedTop = rect.top < bounds.top - 1 && rect.bottom > bounds.top + 1;
+    const slicedBottom = rect.top < bounds.bottom - 1 && rect.bottom > bounds.bottom + 1;
+    bubble.classList.toggle("sliced", slicedTop || slicedBottom);
+  }
 }
 
 function hideSlicedBubble(thread: HTMLElement) {

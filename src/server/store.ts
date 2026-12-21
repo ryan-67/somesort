@@ -3,6 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import { emptyWorkspace } from "../core/workspace.js";
 import { emptyUsage } from "../core/usage.js";
+import { defaultProfile, withProfile } from "../core/briefing.js";
 import { demoAgents } from "../providers/demo.js";
 import { manualAgents } from "../providers/manual.js";
 import type { AppState, Agent, AgentUsage } from "../core/types.js";
@@ -44,7 +45,7 @@ export async function loadState(): Promise<{ state: AppState; hostId: string; ch
     disk = null;
   }
 
-  const seeded = seedAgents(disk?.agents ?? []);
+  const seeded = seedAgents(disk?.agents ?? []).map(withProfile);
   const usage = seeded.map((agent) => disk?.usage.find((item) => item.agentId === agent.id) ?? emptyUsage(agent.id));
   const hostId = disk?.hostId || newHostId();
 
@@ -53,7 +54,7 @@ export async function loadState(): Promise<{ state: AppState; hostId: string; ch
     messages: disk?.messages ?? [],
     workspace: disk?.workspace ?? {
       ...emptyWorkspace(),
-      goal: "Try a demo handoff, then connect the agents you already use",
+      goal: "Try a demo collaboration, then connect the agents you already use",
     },
     handoffs: disk?.handoffs ?? [],
     approvals: disk?.approvals ?? [],
@@ -107,10 +108,13 @@ function seedAgents(existing: Agent[]): Agent[] {
     if (!byId.has(agent.id)) byId.set(agent.id, agent);
   }
   if (![...byId.values()].some((agent) => agent.provider === "chatgpt")) {
+    const profile = defaultProfile({ id: "chatgpt", name: "ChatGPT", role: "planner", provider: "chatgpt" });
     byId.set("chatgpt", {
       id: "chatgpt",
       name: "ChatGPT",
       role: "planner",
+      assignment: profile.assignment,
+      instructions: profile.instructions,
       provider: "chatgpt",
       badge: "Not signed in",
       connection: "disconnected",

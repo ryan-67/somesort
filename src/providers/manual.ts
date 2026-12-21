@@ -6,6 +6,9 @@ export function manualAgents(): Agent[] {
       id: "manual-claude",
       name: "Claude",
       role: "manual",
+      assignment: "Manual inbox",
+      instructions:
+        "This product is a manual inbox. somesort prepares the outgoing message. The user copies it into the product and pastes the reply back.",
       provider: "manual",
       badge: "Manual",
       connection: "manual",
@@ -17,6 +20,9 @@ export function manualAgents(): Agent[] {
       id: "manual-grok-bot",
       name: "Grok Bot",
       role: "manual",
+      assignment: "Manual inbox",
+      instructions:
+        "This product is a manual inbox. somesort prepares the outgoing message. The user copies it into the product and pastes the reply back.",
       provider: "manual",
       badge: "Manual",
       connection: "manual",

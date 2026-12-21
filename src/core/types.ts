@@ -18,6 +18,10 @@ export interface Agent {
   id: string;
   name: string;
   role: AgentRole;
+  /** Role the user saved for this agent, such as "Planner". */
+  assignment: string;
+  /** Instructions the user saved for this agent. */
+  instructions: string;
   provider: ProviderKind;
   /** Short label shown in the sidebar, such as "ChatGPT plan" or "DEMO". */
   badge: string;

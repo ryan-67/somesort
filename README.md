@@ -12,29 +12,30 @@ People use different AI products for different jobs. One assistant may handle au
 
 somesort is a universal hub for multiple AI agents from different products. The goal is that the user does not have to moderate and manage the workflow or the communication between those agents. The agents communicate and interact on their own. The user sets up roles and instructions for each agent, and then the agents operate and function together.
 
-The current version is a first step toward that goal. Agents from different products sit in one sidebar, share a local workspace, and can consult each other or hand work over. The user can watch every conversation and every handoff. This version still has the user start or approve some exchanges. A consult starts when the user presses Consult. A handoff started by an agent waits for approval. Agent-directed collaboration from saved roles and instructions is the goal.
+The user saves a role and instructions for each agent. When an agent is prompted, it receives its role, its instructions, and the other agents' roles. After a reply, if the agent addresses another agent, somesort routes that message, attaches the shared workspace, and shows the exchange in the activity history. A collaboration stops after 4 agent-to-agent turns. The user can watch every conversation. File writes, commands, and sends still wait for approval. Manual inboxes still need the user to paste the reply.
 
 ### Why someone would use it
 
-Use somesort so agents from different products can work in one place, and so the person is no longer the one carrying every message between them. You can see who said what to whom, and how much each AI has been used. Each product has its own plan and limits, so usage is shown per AI. The aim is to set each agent's role and instructions, then let the agents carry the work between themselves.
+Use somesort so agents from different products can work in one place, and so the person is no longer the one carrying every message between them. You can see who said what to whom, and how much each AI has been used. Each product has its own plan and limits, so usage is shown per AI. Set each agent's role and instructions, then let the agents carry the work between themselves.
 
 ### How it fixes the problem
 
 - A connected agent uses an official connection or a coding-agent adapter. If a product has no supported outside connection, somesort gives it a clearly labeled manual inbox.
 - A shared workspace holds the goal, notes, decisions, and files. That workspace travels with a handoff or a consult, so the agents work from the same context.
-- An agent can ask to hand work to another agent. The activity history shows every conversation, including agent-to-agent messages.
-- The user can watch the hub. A file write, a command, a send, or a handoff started by an agent waits for approval. The current version still has the user start a consult and approve those exchanges.
+- Each agent has a saved role and instructions. A prompt includes that role, those instructions, and the other agents' roles.
+- After a reply, an agent can address another agent. somesort routes the message, attaches the shared workspace, and records it in the activity history. The chain stops after 4 agent-to-agent turns.
+- The user can watch the hub. A file write, a command, or a send waits for approval.
 - Conversations, workspace data, and credentials stay on the user's machine.
 
 ### Current limits
 
-The current version does not let the user save a role and instructions for each agent. Sidebar groups such as planner, coder, and manual are fixed labels. Agents do not yet read saved per-agent instructions and then collaborate on their own from those instructions.
+The user still starts the work by sending a message. Consult and Hand off remain available when the user wants to start an exchange directly. A collaboration started by an agent stops after 4 agent-to-agent turns.
 
-The current version still has the user start or approve some exchanges. A consult starts when the user presses Consult. A handoff, file write, command, or send started by an agent waits for approval. Manual inboxes still need the user to copy a message out and paste the reply back. Agent-directed collaboration from saved roles and instructions is the goal.
+A file write, a command, or a send waits for approval. Manual inboxes still need the user to copy a message out and paste the reply back. somesort does not treat a manual inbox as an automatic agent.
 
-Demo Planner and Demo Coder are local demo agents. They are labeled **DEMO** and are not signed-in products.
+Demo Planner and Demo Coder are local demo agents. They are labeled **DEMO** and are not signed-in products. Their replies are scripted. With their saved roles, one message to Demo Planner starts a short collaboration with Demo Coder. The user does not press Consult for each turn. The demo file write still waits for approval.
 
-ChatGPT uses the official Sign in with ChatGPT flow. A real ChatGPT sign-in has not been verified here.
+ChatGPT uses the official Sign in with ChatGPT flow. A real ChatGPT sign-in was completed on the local web app. ChatGPT showed Connected, replied `connected` to `Reply with the word connected.`, and usage showed 1 message sent, 417 tokens in and 5 out. During that test, a blank-page bug meant the OpenAI link had to be opened by hand. Continue with ChatGPT now opens the sign-in page. The completed sign-in happened before that button fix was retested.
 
 Codex, Claude Code, Gemini CLI, and Grok Build are coding-agent adapters. Each one owns its own sign-in. Those sign-ins have not been verified here.
 
@@ -44,7 +45,9 @@ Claude consumer chat and Grok Bot have no supported outside chat connection for 
 
 The screenshots below are from the running app in demo mode. Demo agents are local. They are not signed-in products.
 
-![Starting window with readable agent marks, connection status, and usage](docs/screenshots/start.png)
+![Starting window with readable agent marks, connection status, usage, and saved role](docs/screenshots/start.png)
+
+![Demo Planner and Demo Coder finishing a collaboration from their saved roles](docs/screenshots/collaboration.png)
 
 ![Add agent dialog, including Grok Build](docs/screenshots/add-agent.png)
 
@@ -86,12 +89,15 @@ On first launch, somesort creates a data folder at `~/.somesort`. Demo Planner a
 
 To consult a manual inbox, choose Claude or Grok Bot instead. somesort prepares the outgoing message. Copy it into that product, paste the reply back, and the asking agent continues the thread.
 
-### Try a demo handoff
+### Try a demo collaboration
 
 1. Select **Demo Planner**.
-2. Send `Plan a short draft for the shared goal.`
-3. Approve the handoff to Demo Coder.
-4. Approve the request to write `demo-draft.md`.
+2. Check the saved role and instructions in the right panel. You can edit them and save.
+3. Send `Plan a short draft for the shared goal.`
+4. Demo Planner asks Demo Coder to write the draft. Demo Coder replies and sends the result back. The activity history shows both turns and the workspace that traveled with them.
+5. Approve the request to write `demo-draft.md`.
+
+The user starts that collaboration with one message. The demo agents continue it from their saved roles.
 
 The sidebar shows whether each agent is demo, manual, connected, or not connected, plus messages sent. Tokens appear only when a provider returns them.
 
@@ -101,7 +107,7 @@ Open **Add agent**. The dialog lists ChatGPT, Codex, Claude Code, Gemini CLI, an
 
 | Connection | Kind | What that means |
 | --- | --- | --- |
-| ChatGPT | Official | Sign in with ChatGPT, then the Responses API. Not verified with a real account here. |
+| ChatGPT | Official | Sign in with ChatGPT, then the Responses API. A real sign-in was completed on the local web app. |
 | Codex, Claude Code, Gemini CLI, Grok Build | Coding-agent adapter | Agent Client Protocol. Each agent signs in on its own. Not signed in here. |
 | Claude chat, Grok Bot | Manual | No supported outside chat connection. Copy a message out and paste the reply back. |
 
@@ -116,7 +122,7 @@ Choose **Continue with ChatGPT**. somesort uses OpenAI's official Sign in with C
 
 Requests count against the ChatGPT plan you approve. somesort does not open or scrape chatgpt.com, and it does not ask for an API key. Plan usage works only when the sign-in grants `chatgpt.tokens.use.direct`.
 
-A real ChatGPT sign-in was not completed here. The official authorize URL did respond on `auth.openai.com`. Sending a message before sign-in stays blocked and points you to **Continue with ChatGPT**.
+A real ChatGPT sign-in was completed on the local web app. ChatGPT showed Connected and answered the test message. Usage recorded the provider token counts from that reply. Sending a message before sign-in stays blocked and points you to **Continue with ChatGPT**. Continue with ChatGPT opens the OpenAI sign-in page.
 
 ### Coding agents
 
@@ -142,7 +148,7 @@ somesort therefore gives each of those products a **Manual** inbox. Copy the pre
 
 ## Shared workspace and approvals
 
-The shared workspace holds the goal, notes, decisions, and files. Agents can read it and add notes or decisions. A file write, a command, a send, or an agent-to-agent handoff waits for **Approve** or **Deny**.
+The shared workspace holds the goal, notes, decisions, and files. Agents can read it and add notes or decisions. Each agent also has a saved role and instructions. A file write, a command, or a send waits for **Approve** or **Deny**. An agent-to-agent message is routed with the shared workspace and stops after 4 turns.
 
 Usage shows only what can be measured:
 

@@ -20,13 +20,10 @@ describe("approval gate", () => {
   it("does not write a demo file until the user approves", async () => {
     const { engine, cleanup } = await withEngine();
     try {
-      await engine.sendUserMessage("demo-planner", "Please plan the draft");
-      let state = engine.snapshot();
-      const handoffApproval = state.approvals.find((item) => item.kind === "handoff");
-      expect(handoffApproval).toBeTruthy();
+      let state = await engine.sendUserMessage("demo-planner", "Please plan the draft");
+      expect(state.approvals.some((item) => item.kind === "handoff")).toBe(false);
       expect(state.workspace.files).toHaveLength(0);
 
-      state = await engine.decide(handoffApproval!.id, "approved");
       const writeApproval = state.approvals.find((item) => item.kind === "write_file");
       expect(writeApproval).toBeTruthy();
       expect(state.workspace.files.find((file) => file.path === "demo-draft.md")).toBeUndefined();

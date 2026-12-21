@@ -4,6 +4,8 @@ export interface Agent {
   id: string;
   name: string;
   role: AgentRole;
+  assignment: string;
+  instructions: string;
   provider: string;
   badge: string;
   connection: string;

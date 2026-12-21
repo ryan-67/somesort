@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { assertApproved, createApproval, decideApproval } from "../core/approval.js";
+import { agentBriefing, cleanProfile, COLLABORATION_HOP_LIMIT, defaultProfile } from "../core/briefing.js";
 import { directiveInstructions, parseDirectives } from "../core/directives.js";
 import { buildHandoff, handoffPrompt, markHandoff, workspaceTravelSummary } from "../core/handoff.js";
 import { newId, nowIso } from "../core/ids.js";
@@ -67,6 +68,7 @@ export class Engine {
   private acp = new Map<string, AcpClient>();
   private chatgptModel = "";
   private busy = new Set<string>();
+  private collaborationHops = 0;
 
   async init(): Promise<void> {
     const loaded = await loadState();
@@ -109,6 +111,7 @@ export class Engine {
     const prompt = text.trim();
     if (!prompt) throw new Error("Write a message first.");
     await this.assertReady(agent);
+    this.collaborationHops = 0;
     this.pushMessage({
       kind: "user",
       fromId: "user",
@@ -118,7 +121,16 @@ export class Engine {
       text: prompt,
       demo: agent.provider === "demo",
     });
-    await this.deliver(agent, prompt, "user");
+    const followUps = await this.deliver(agent, prompt, "user");
+    await this.routeFollowUps(agent, followUps);
+    await this.persist();
+    return this.snapshot();
+  }
+
+  async saveAgentProfile(agentId: string, assignment: string, instructions: string): Promise<AppState> {
+    const agent = this.requireAgent(agentId);
+    const profile = cleanProfile(assignment, instructions);
+    this.updateAgent(agent.id, profile);
     await this.persist();
     return this.snapshot();
   }
@@ -131,6 +143,7 @@ export class Engine {
     const waiting = [...this.state.handoffs]
       .reverse()
       .find((item) => item.toId === agent.id && item.status === "waiting_for_reply");
+    if (!waiting) this.collaborationHops = 0;
     const asker = waiting ? this.requireAgent(waiting.fromId) : null;
     this.pushMessage({
       kind: "manual",
@@ -141,16 +154,21 @@ export class Engine {
       text: reply,
       handoffId: waiting?.id,
     });
-    await this.applyDirectives(agent, reply);
+    const pastedFollowUps = await this.applyDirectives(agent, reply);
     if (waiting && asker) {
       this.replaceHandoff(markHandoff(waiting, "delivered"));
       if (waiting.kind === "consult" && asker.provider !== "manual") {
-        await this.deliver(
+        const followUps = await this.deliver(
           asker,
           `${agent.name} replied to the consult "${waiting.task}":\n\n${reply}`,
           "agent",
         );
+        await this.routeFollowUps(asker, followUps);
+      } else {
+        await this.routeFollowUps(agent, pastedFollowUps);
       }
+    } else {
+      await this.routeFollowUps(agent, pastedFollowUps);
     }
     await this.persist();
     return this.snapshot();
@@ -173,30 +191,7 @@ export class Engine {
     });
     this.state.handoffs.push(handoff);
 
-    if (input.initiatedBy === "agent") {
-      const approval = createApproval({
-        kind: "handoff",
-        agentId: from.id,
-        agentName: from.name,
-        title: `${from.name} wants to hand work to ${to.name}`,
-        detail: handoff.task,
-        payload: { handoffId: handoff.id },
-      });
-      this.state.approvals.push(approval);
-      this.pushMessage({
-        kind: "approval",
-        fromId: from.id,
-        fromName: from.name,
-        toId: "user",
-        toName: "You",
-        text: `Approval needed before ${to.name} takes this handoff: ${handoff.task}`,
-        handoffId: handoff.id,
-        demo: from.provider === "demo" || to.provider === "demo",
-      });
-      await this.persist();
-      return this.snapshot();
-    }
-
+    if (input.initiatedBy === "user") this.collaborationHops = 0;
     await this.deliverHandoff(handoff);
     await this.persist();
     return this.snapshot();
@@ -208,17 +203,7 @@ export class Engine {
     const updated = decideApproval(this.state.approvals[index], decision);
     this.state.approvals[index] = updated;
 
-    if (updated.kind === "handoff") {
-      const handoff = this.state.handoffs.find((item) => item.id === updated.payload.handoffId);
-      if (!handoff) throw new Error("The handoff for this approval is missing.");
-      if (decision === "denied") {
-        this.replaceHandoff(markHandoff(handoff, "denied"));
-        this.addSystem(updated.agentName, "You", "Handoff denied. The other agent was not started.");
-      } else {
-        assertApproved(updated);
-        await this.deliverHandoff(handoff);
-      }
-    } else if (updated.kind === "write_file") {
+    if (updated.kind === "write_file") {
       if (decision === "denied") {
         this.addSystem(updated.agentName, "You", `File write denied: ${String(updated.payload.path)}`);
       } else {
@@ -258,6 +243,7 @@ export class Engine {
     const question = input.question.trim();
     if (!question) throw new Error("Write the question to consult on.");
     await this.assertReady(to);
+    this.collaborationHops = 0;
 
     const record = buildHandoff({
       from,
@@ -296,7 +282,8 @@ export class Engine {
     });
 
     const before = this.state.messages.length;
-    await this.deliver(to, prompt, "agent");
+    const followUps = await this.deliver(to, prompt, "agent");
+    await this.routeFollowUps(to, followUps);
     if (to.provider === "manual") {
       this.replaceHandoff(markHandoff(record, "waiting_for_reply"));
       this.pushMessage({
@@ -387,10 +374,13 @@ export class Engine {
     if (this.state.agents.some((agent) => agent.id === entry.id)) {
       return this.snapshot();
     }
+    const profile = defaultProfile({ id: entry.id, name: entry.name, role: entry.role, provider: "acp" });
     this.state.agents.push({
       id: entry.id,
       name: entry.name,
       role: entry.role,
+      assignment: profile.assignment,
+      instructions: profile.instructions,
       provider: "acp",
       badge: "Not connected",
       connection: "disconnected",
@@ -515,7 +505,11 @@ export class Engine {
     }
   }
 
-  private async deliver(agent: Agent, prompt: string, from: "user" | "agent"): Promise<void> {
+  private async deliver(
+    agent: Agent,
+    prompt: string,
+    from: "user" | "agent",
+  ): Promise<Array<{ toAgentId: string; task: string }>> {
     if (this.busy.has(agent.id)) throw new Error(`${agent.name} is still working.`);
     this.busy.add(agent.id);
     this.bumpUsage(agent.id, (usage) => recordMessageSent(usage));
@@ -530,7 +524,7 @@ export class Engine {
           toName: agent.name,
           text: outbound,
         });
-        return;
+        return [];
       }
 
       const reply = await this.invoke(agent, prompt);
@@ -548,22 +542,24 @@ export class Engine {
       if (reply.usage) {
         this.bumpUsage(agent.id, (usage) => recordProviderTokens(usage, reply.usage));
       }
+      let followUps: Array<{ toAgentId: string; task: string }> = [];
       if (reply.text) {
         const parsed = parseDirectives(reply.text);
         this.pushMessage({
-          kind: from === "agent" ? "agent" : "agent",
+          kind: "agent",
           fromId: agent.id,
           fromName: agent.name,
-          toId: from === "agent" ? "user" : "user",
+          toId: "user",
           toName: "You",
           text: parsed.visibleText || reply.text,
           demo: agent.provider === "demo",
         });
-        await this.applyParsed(agent, parsed.directives);
+        followUps = await this.applyParsed(agent, parsed.directives);
       }
       this.updateAgent(agent.id, {
         connection: agent.provider === "demo" ? "demo" : "connected",
       });
+      return followUps;
     } catch (error) {
       const message = friendlyAgentError(agent, error);
       this.bumpUsage(agent.id, (usage) => recordProviderError(usage, message));
@@ -576,13 +572,14 @@ export class Engine {
         toName: "You",
         text: message,
       });
+      return [];
     } finally {
       this.busy.delete(agent.id);
     }
   }
 
   private async invoke(agent: Agent, prompt: string): Promise<ProviderReply> {
-    const fullPrompt = this.withContext(prompt);
+    const fullPrompt = this.withContext(agent, prompt);
     if (agent.provider === "demo") {
       return demoReply(agent, prompt, this.state.workspace);
     }
@@ -609,7 +606,10 @@ export class Engine {
       return streamChatGPTResponse({
         credentials: this.credentials,
         model: this.chatgptModel,
-        instructions: directiveInstructions(this.state.agents.map((item) => item.id)),
+        instructions: [
+          agentBriefing(agent, this.state.agents),
+          directiveInstructions(this.state.agents.map((item) => item.id)),
+        ].join("\n\n"),
         history,
       });
     }
@@ -677,12 +677,19 @@ export class Engine {
     });
   }
 
-  private async applyDirectives(agent: Agent, text: string): Promise<void> {
+  private async applyDirectives(
+    agent: Agent,
+    text: string,
+  ): Promise<Array<{ toAgentId: string; task: string }>> {
     const parsed = parseDirectives(text);
-    await this.applyParsed(agent, parsed.directives);
+    return this.applyParsed(agent, parsed.directives);
   }
 
-  private async applyParsed(agent: Agent, directives: ReturnType<typeof parseDirectives>["directives"]): Promise<void> {
+  private async applyParsed(
+    agent: Agent,
+    directives: ReturnType<typeof parseDirectives>["directives"],
+  ): Promise<Array<{ toAgentId: string; task: string }>> {
+    const followUps: Array<{ toAgentId: string; task: string }> = [];
     for (const directive of directives) {
       if (directive.type === "workspace_note") {
         this.state.workspace = addNote(this.state.workspace, directive.text, agent.name);
@@ -708,13 +715,40 @@ export class Engine {
           demo: agent.provider === "demo",
         });
       } else if (directive.type === "handoff") {
-        await this.requestHandoff({
-          fromId: agent.id,
-          toId: directive.toAgentId,
-          task: directive.task,
-          initiatedBy: "agent",
-        });
+        followUps.push({ toAgentId: directive.toAgentId, task: directive.task });
       }
+    }
+    return followUps;
+  }
+
+  private async routeFollowUps(
+    from: Agent,
+    followUps: Array<{ toAgentId: string; task: string }>,
+  ): Promise<void> {
+    for (const followUp of followUps) {
+      if (this.collaborationHops >= COLLABORATION_HOP_LIMIT) {
+        this.addSystem(
+          "somesort",
+          "You",
+          `Collaboration stopped after ${COLLABORATION_HOP_LIMIT} agent-to-agent turns.`,
+        );
+        return;
+      }
+      const to = this.state.agents.find((agent) => agent.id === followUp.toAgentId);
+      if (!to || to.id === from.id) {
+        this.addSystem(from.name, "You", `${from.name} addressed an agent that is not available.`);
+        continue;
+      }
+      this.collaborationHops += 1;
+      const handoff = buildHandoff({
+        from,
+        to,
+        task: followUp.task,
+        workspace: this.state.workspace,
+        initiatedBy: "agent",
+      });
+      this.state.handoffs.push(handoff);
+      await this.deliverHandoff(handoff);
     }
   }
 
@@ -732,8 +766,9 @@ export class Engine {
       handoffId: handoff.id,
       demo: from.provider === "demo" || to.provider === "demo",
     });
-    await this.deliver(to, prompt, "agent");
+    const followUps = await this.deliver(to, prompt, "agent");
     this.replaceHandoff(markHandoff(handoff, to.provider === "manual" ? "waiting_for_reply" : "delivered"));
+    if (to.provider !== "manual") await this.routeFollowUps(to, followUps);
     if (to.provider === "manual") {
       this.pushMessage({
         kind: "system",
@@ -752,11 +787,13 @@ export class Engine {
     return [prompt, "", compactWorkspace(this.state.workspace)].join("\n");
   }
 
-  private withContext(prompt: string): string {
+  private withContext(agent: Agent, prompt: string): string {
     return [
       prompt,
       "",
-      directiveInstructions(this.state.agents.map((agent) => agent.id)),
+      agentBriefing(agent, this.state.agents),
+      "",
+      directiveInstructions(this.state.agents.map((item) => item.id)),
       "",
       renderWorkspaceContext(this.state.workspace),
     ].join("\n");

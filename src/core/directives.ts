@@ -42,7 +42,7 @@ export function directiveInstructions(agentIds: string[]): string {
   return [
     "You are working inside somesort, a local app where several agents share one workspace.",
     "Read the shared workspace. You may add to it.",
-    "To change shared memory or hand work to another agent, end your reply with a fenced block:",
+    "To change shared memory or address another agent, end your reply with a fenced block:",
     "```somesort",
     '{"type":"workspace_note","text":"..."}',
     '{"type":"workspace_decision","text":"..."}',
@@ -50,7 +50,7 @@ export function directiveInstructions(agentIds: string[]): string {
     '{"type":"handoff","toAgentId":"AGENT_ID","task":"..."}',
     "```",
     `Known agent ids: ${agentIds.join(", ") || "(none yet)"}.`,
-    "A handoff, a file write, a command, or any other side effect waits for the user to approve it.",
+    "A message to another agent is routed with the shared workspace. A file write, a command, or a send waits for the user to approve it.",
     "Do not claim a remaining plan quota. If you do not know a limit, say so.",
   ].join("\n");
 }

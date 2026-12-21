@@ -20,7 +20,7 @@ export function buildHandoff(input: {
     toId: input.to.id,
     task,
     initiatedBy: input.initiatedBy,
-    status: input.initiatedBy === "agent" ? "pending_approval" : "delivered",
+    status: "delivered",
     workspaceSnapshot: cloneWorkspace(input.workspace),
     kind: input.kind ?? "handoff",
   };

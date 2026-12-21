@@ -124,6 +124,15 @@ async function handle(
     json(res, 200, await engine.addUserNote(String(body.text || "")));
     return;
   }
+  if (req.method === "POST" && url.pathname === "/api/agents/profile") {
+    const body = await readJson(req);
+    json(
+      res,
+      200,
+      await engine.saveAgentProfile(String(body.agentId || ""), String(body.assignment || ""), String(body.instructions || "")),
+    );
+    return;
+  }
   if (req.method === "POST" && url.pathname === "/api/agents/acp") {
     const body = await readJson(req);
     json(res, 200, await engine.addAcpAgent(String(body.catalogId || "")));
