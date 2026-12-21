@@ -242,6 +242,7 @@ export function App() {
             {state.approvals.slice(0, 1).map((approval) => (
               <article key={approval.id} className="approval">
                 <strong>Waiting for you: {approval.title}</strong>
+                {approval.detail && <p>{approval.detail}</p>}
                 <div>
                   <button disabled={busy} onClick={() => post("/api/approval", { id: approval.id, decision: "approved" })}>
                     Approve
