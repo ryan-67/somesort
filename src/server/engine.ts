@@ -585,7 +585,7 @@ export class Engine {
     }
     if (agent.provider === "chatgpt") {
       if (!this.credentials) {
-        throw new Error("ChatGPT is not signed in. Open Add agent and choose Continue with ChatGPT.");
+        throw new Error("ChatGPT is not signed in. Choose Continue with ChatGPT, finish the OpenAI sign-in, then send the message again.");
       }
       this.credentials = await ensureFreshCredentials(this.credentials);
       await saveChatGPTCredentials(this.credentials);
@@ -826,11 +826,14 @@ export class Engine {
 
   private async assertReady(agent: Agent): Promise<void> {
     if (agent.provider === "chatgpt" && !this.credentials) {
-      throw new Error("ChatGPT is not signed in. Open Add agent and choose Continue with ChatGPT.");
+      throw new Error("ChatGPT is not signed in. Choose Continue with ChatGPT, finish the OpenAI sign-in, then send the message again.");
+    }
+    if (agent.provider === "chatgpt" && this.credentials && !planSharingEnabled(this.credentials.scopes)) {
+      throw new Error("ChatGPT is signed in, but plan usage was not granted. Sign in again and approve plan sharing.");
     }
     if (agent.provider === "acp" && agent.command && !(await commandExists(agent.command))) {
       throw new Error(
-        `${agent.name} cannot start because \`${agent.command}\` was not found. ${agent.detail}`,
+        `${agent.name} is disconnected because \`${agent.command}\` was not found. Install it, then connect ${agent.name}. ${agent.detail}`,
       );
     }
   }

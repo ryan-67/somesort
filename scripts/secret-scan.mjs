@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-const SKIP = new Set(["node_modules", "dist", "dist-server", "dist-electron", ".git", "coverage"]);
+const SKIP = new Set(["node_modules", "dist", "dist-server", "dist-electron", ".git", "coverage", "release"]);
 const PATTERNS = [
   /BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY/,
   /sk-[A-Za-z0-9]{20,}/,

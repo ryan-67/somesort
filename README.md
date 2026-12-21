@@ -31,6 +31,8 @@ Use somesort so agents from different products can work in one place, and so the
 
 The user still starts the work by sending a message. Consult and Hand off remain available when the user wants to start an exchange directly. A collaboration started by an agent stops after 4 agent-to-agent turns.
 
+`npm install` and `npm start` are the install path on Windows, macOS, and Linux. A Linux AppImage and `.deb` can be built with `npm run pack:linux`. Windows and macOS packages were not produced in this Linux environment, and no package is signed. The packaged app uses the default Electron icon.
+
 A file write, a command, or a send waits for approval. Manual inboxes still need the user to copy a message out and paste the reply back. somesort does not treat a manual inbox as an automatic agent.
 
 Demo Planner and Demo Coder are local demo agents. They are labeled **DEMO** and are not signed-in products. Their replies are scripted. With their saved roles, one message to Demo Planner starts a short collaboration with Demo Coder. The user does not press Consult for each turn. The demo file write still waits for approval.
@@ -68,7 +70,7 @@ npm install
 npm start
 ```
 
-`npm start` builds the app and opens the desktop window.
+`npm start` builds the app and opens the desktop window. This is the supported install from the GitHub repo on Windows, macOS, and Linux.
 
 To try the same window in a browser:
 
@@ -79,7 +81,27 @@ npm run web
 
 Then open the printed local address, usually `http://127.0.0.1:7420`.
 
-On first launch, somesort creates a data folder at `~/.somesort`. Demo Planner and Demo Coder are already there, labeled **DEMO**.
+On first launch, somesort creates a data folder at `~/.somesort`. Demo Planner and Demo Coder are already there, labeled **DEMO**. The empty conversation explains how to set roles, connect ChatGPT, and start a collaboration.
+
+### Packaged desktop builds
+
+A packaged build is optional. `npm start` remains the install path that works from a fresh clone.
+
+```bash
+npm run pack:linux
+npm run pack:win
+npm run pack:mac
+```
+
+`pack:linux` writes a Linux AppImage and `.deb` under `release/`. A Windows package needs a Windows machine, or Wine and NSIS. A macOS package needs a Mac. This Linux environment can build the Linux package. It cannot produce a signed Windows or macOS package.
+
+## Roles and instructions
+
+Select an agent. In the right panel, set **Role** and **Instructions**, then choose **Save role and instructions**. Those values stay on this machine.
+
+When that agent is prompted, somesort includes its role, its instructions, and the other agents' roles. After a reply, if the agent addresses another agent, somesort routes the message, attaches the shared workspace, and shows the exchange in All activity. The chain stops after 4 agent-to-agent turns.
+
+The user still starts the work with **Send**. **Consult** and **Hand off** stay available when you want to start an exchange yourself.
 
 ### Try a demo consult
 
@@ -101,7 +123,7 @@ The user starts that collaboration with one message. The demo agents continue it
 
 The sidebar shows whether each agent is demo, manual, connected, or not connected, plus messages sent. Tokens appear only when a provider returns them.
 
-## Add agents
+## Connect each product
 
 Open **Add agent**. The dialog lists ChatGPT, Codex, Claude Code, Gemini CLI, and Grok Build.
 
@@ -122,7 +144,7 @@ Choose **Continue with ChatGPT**. somesort uses OpenAI's official Sign in with C
 
 Requests count against the ChatGPT plan you approve. somesort does not open or scrape chatgpt.com, and it does not ask for an API key. Plan usage works only when the sign-in grants `chatgpt.tokens.use.direct`.
 
-A real ChatGPT sign-in was completed on the local web app. ChatGPT showed Connected and answered the test message. Usage recorded the provider token counts from that reply. Sending a message before sign-in stays blocked and points you to **Continue with ChatGPT**. Continue with ChatGPT opens the OpenAI sign-in page.
+A real ChatGPT sign-in was completed on the local web app. ChatGPT showed Connected and answered the test message. Usage recorded the provider token counts from that reply. Sending a message before sign-in stays blocked and tells you to choose **Continue with ChatGPT**. Continue with ChatGPT opens the OpenAI sign-in page. If sign-in fails, ChatGPT shows the error and stays disconnected.
 
 ### Coding agents
 
@@ -135,7 +157,7 @@ Each coding agent owns its own sign-in. somesort launches it over the [Agent Cli
 | Gemini CLI | `gemini --acp` | [Gemini CLI](https://geminicli.com/) on your `PATH`. Gemini CLI owns Google sign-in. |
 | Grok Build | `grok agent stdio` | The Grok Build CLI, already signed in with `grok login`. This is separate from Grok Bot. |
 
-Codex ACP 2.16.1 and Claude Agent ACP 0.118.1 both answered an ACP `initialize` request in this environment. Neither was signed in, and no prompt was sent to a real model. Gemini CLI and Grok Build were not installed here.
+If the launch command is missing, somesort says the agent is disconnected and names the command. Codex ACP 2.16.1 and Claude Agent ACP 0.118.1 both answered an ACP `initialize` request in this environment. Neither was signed in, and no prompt was sent to a real model. Gemini CLI and Grok Build were not installed here. Those coding-agent logins have not been verified.
 
 ### Manual inboxes
 

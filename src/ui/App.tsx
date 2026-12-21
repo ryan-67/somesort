@@ -61,15 +61,10 @@ export function App() {
       } else {
         thread.scrollTop = thread.scrollHeight;
       }
-      hideSlicedBubble(thread);
-      const last = [...thread.querySelectorAll(".bubble")].at(-1);
-      if (last && last.getBoundingClientRect().bottom > thread.getBoundingClientRect().bottom - 4) {
-        thread.scrollTop = thread.scrollHeight;
-      }
-      markSlicedBubbles(thread);
+      thread.scrollTop = thread.scrollHeight;
     });
     return () => cancelAnimationFrame(frame);
-  }, [state?.messages.length, state?.approvals.length, selectedId, filter]);
+  }, [state?.messages.length, state?.approvals.length, selectedId, filter, error]);
 
   const visibleMessages = useMemo(() => {
     if (!state) return [];
@@ -94,8 +89,10 @@ export function App() {
         throw new Error("The app received an unexpected response.");
       }
       setState(json as AppState);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -148,6 +145,7 @@ export function App() {
   const targetId = others.some((agent) => agent.id === handoffTo) ? handoffTo : others[0]?.id || "";
   const chatgpt = state.agents.find((agent) => agent.id === "chatgpt");
   const chatgptError = chatgpt?.connection === "error" ? chatgpt.detail : null;
+  const selectedError = selected.connection === "error" ? selected.detail : null;
 
   return (
     <div className="shell">
@@ -229,8 +227,7 @@ export function App() {
           <div className="approvals">
             {state.approvals.map((approval) => (
               <article key={approval.id} className="approval">
-                <strong>{approval.title}</strong>
-                <p>{approval.detail}</p>
+                <strong>Waiting for you: {approval.title}</strong>
                 <div>
                   <button disabled={busy} onClick={() => post("/api/approval", { id: approval.id, decision: "approved" })}>
                     Approve
@@ -248,18 +245,21 @@ export function App() {
           </div>
         )}
 
-        {filter === "all" && (
-          <div className="monitor">
-            All activity is the monitor. It shows every conversation, including consults, handoffs, and pasted manual replies.
-          </div>
-        )}
-
-        <div className="thread" ref={threadRef} onScroll={(event) => markSlicedBubbles(event.currentTarget)}>
+        <div className="thread" ref={threadRef}>
+          {filter === "all" && (
+            <div className="monitor">
+              All activity is the monitor. It shows every conversation, including consults, handoffs, and pasted manual replies.
+            </div>
+          )}
           {visibleMessages.length === 0 && (
-            <div className="empty">
-              {filter === "all"
-                ? "No activity yet. Messages between you and every agent will show up here."
-                : `Send a message to ${selected.name}. Handoffs, approvals, and agent-to-agent messages show up here.`}
+            <div className="empty first-run">
+              <strong>Start here</strong>
+              <ol>
+                <li>Set a role and instructions for the selected agent in the right panel, then save.</li>
+                <li>Open Add agent and choose Continue with ChatGPT, or add a coding agent. Claude and Grok Bot stay manual.</li>
+                <li>Send one message. Agents can continue the collaboration from their saved roles. You do not need to press Consult for every turn.</li>
+              </ol>
+              <p>Demo Planner and Demo Coder are local demos. Send Demo Planner a message to watch a short collaboration. Approve a file write if one appears.</p>
             </div>
           )}
           {visibleMessages.map((message) => (
@@ -267,7 +267,7 @@ export function App() {
           ))}
         </div>
 
-        {(error || chatgptError) && <div className="error">{error || chatgptError}</div>}
+        {(error || selectedError || chatgptError) && <div className="error">{error || selectedError || chatgptError}</div>}
         {signInUrl && !state.chatgpt.connected && (
           <div className="error">
             <a href={signInUrl} target="_blank" rel="noreferrer">
@@ -510,7 +510,9 @@ export function App() {
               <p>
                 {state.chatgpt.connected
                   ? "Signed in. Messages use your ChatGPT plan through the official Responses API."
-                  : "Not signed in. Continue with ChatGPT opens the official sign-in. somesort does not ask for an API key."}
+                  : chatgpt?.connection === "connecting"
+                    ? "Finish sign-in in the browser. somesort does not ask for an API key."
+                    : "Not signed in. Continue with ChatGPT opens the official sign-in. somesort does not ask for an API key."}
               </p>
               <button disabled={busy} onClick={() => void startChatGPTSignIn()}>
                 Continue with ChatGPT
@@ -524,7 +526,14 @@ export function App() {
                   <p>{entry.status}</p>
                   <p>{entry.installHint}</p>
                   {!added ? (
-                    <button disabled={busy} onClick={() => post("/api/agents/acp", { catalogId: entry.id })}>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        void post("/api/agents/acp", { catalogId: entry.id }).then((ok) => {
+                          if (ok) setShowAdd(false);
+                        });
+                      }}
+                    >
                       Add {entry.name}
                     </button>
                   ) : (
@@ -602,33 +611,6 @@ function usageGlance(state: AppState, agentId: string) {
     return `${messages} · ${(usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)} tokens`;
   }
   return messages;
-}
-
-function markSlicedBubbles(thread: HTMLElement) {
-  const bounds = thread.getBoundingClientRect();
-  for (const bubble of thread.querySelectorAll(".bubble")) {
-    const rect = bubble.getBoundingClientRect();
-    const slicedTop = rect.top < bounds.top - 1 && rect.bottom > bounds.top + 1;
-    const slicedBottom = rect.top < bounds.bottom - 1 && rect.bottom > bounds.bottom + 1;
-    bubble.classList.toggle("sliced", slicedTop || slicedBottom);
-  }
-}
-
-function hideSlicedBubble(thread: HTMLElement) {
-  const top = thread.getBoundingClientRect().top;
-  const maxScroll = thread.scrollHeight - thread.clientHeight;
-  for (const bubble of thread.querySelectorAll(".bubble")) {
-    const rect = bubble.getBoundingClientRect();
-    if (rect.top < top - 1 && rect.bottom > top + 1) {
-      const hideBelow = rect.bottom - top + 8;
-      if (thread.scrollTop + hideBelow <= maxScroll + 1) {
-        thread.scrollTop += hideBelow;
-      } else {
-        thread.scrollTop -= top - rect.top;
-      }
-      return;
-    }
-  }
 }
 
 function manualTargets(state: AppState, selected: Agent) {
