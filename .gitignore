@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-server/
+dist-electron/
+.somesort/
+*.log
+.DS_Store
+coverage/
+release/
+.env
+.env.*
+credentials/

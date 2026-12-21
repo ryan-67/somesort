@@ -1,0 +1,72 @@
+{
+  "name": "somesort",
+  "version": "0.1.0",
+  "description": "A universal hub where AI agents from different products can communicate and work together.",
+  "author": "somesort contributors",
+  "desktopName": "somesort",
+  "license": "MIT",
+  "private": false,
+  "type": "module",
+  "main": "dist-electron/main.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx src/server/cli.ts --web",
+    "build:ui": "vite build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build": "npm run build:ui && npm run build:server && npm run build:electron",
+    "start": "npm run build && electron .",
+    "web": "npm run build:ui && npm run build:server && node dist-server/server/cli.js --web",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "pack:linux": "npm run build && electron-builder --linux AppImage deb --x64 --publish never",
+    "pack:win": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "pack:mac": "npm run build && electron-builder --mac dmg --x64 --arm64 --publish never"
+  },
+  "dependencies": {
+    "jose": "^6.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "build": {
+    "appId": "com.somesort.app",
+    "productName": "somesort",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-server/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "maintainer": "somesort contributors",
+      "syncDesktopName": true
+    },
+    "win": {
+      "target": ["nsis"]
+    },
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.productivity"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.12",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0",
+    "vitest": "^5.1.2"
+  }
+}
