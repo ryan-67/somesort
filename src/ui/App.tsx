@@ -13,7 +13,7 @@ export function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [selectedId, setSelectedId] = useState("demo-planner");
   const [draft, setDraft] = useState("");
-  const [manualReply, setManualReply] = useState("");
+  const [manualReplies, setManualReplies] = useState<Record<string, string>>({});
   const [handoffTo, setHandoffTo] = useState("demo-coder");
   const [handoffTask, setHandoffTask] = useState("");
   const [exchange, setExchange] = useState<"consult" | "handoff">("consult");
@@ -352,15 +352,19 @@ export function App() {
           const waiting = state.handoffs.find(
             (item) => item.toId === agent.id && item.status === "waiting_for_reply",
           );
+          const reply = manualReplies[agent.id] || "";
           return (
             <form
               key={agent.id}
               className="manual-inbox"
               onSubmit={(event) => {
                 event.preventDefault();
-                const text = manualReply;
-                setManualReply("");
-                void post("/api/manual-reply", { agentId: agent.id, text });
+                const text = reply;
+                void post("/api/manual-reply", { agentId: agent.id, text }).then((saved) => {
+                  if (saved) {
+                    setManualReplies((current) => ({ ...current, [agent.id]: "" }));
+                  }
+                });
               }}
             >
               {agent.id === "manual-grok-bot" && (
@@ -378,12 +382,14 @@ export function App() {
                   ? `Paste ${agent.name}'s reply to continue the ${waiting.kind === "consult" ? "consult" : "handoff"}`
                   : `Paste the reply from ${agent.name}`}
                 <textarea
-                  value={manualReply}
-                  onChange={(event) => setManualReply(event.target.value)}
+                  value={reply}
+                  onChange={(event) =>
+                    setManualReplies((current) => ({ ...current, [agent.id]: event.target.value }))
+                  }
                   rows={2}
                 />
               </label>
-              <button type="submit" disabled={busy || !manualReply.trim()}>
+              <button type="submit" disabled={busy || !reply.trim()}>
                 Save pasted reply
               </button>
             </form>
