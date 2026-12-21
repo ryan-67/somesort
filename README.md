@@ -93,7 +93,7 @@ npm run pack:win
 npm run pack:mac
 ```
 
-`pack:linux` writes a Linux AppImage and `.deb` under `release/`. `pack:win` writes a Windows installer. `pack:mac` writes a macOS disk image. CI builds each package on the matching runner and does not publish a release. The packages are unsigned. The window and the packages use the somesort icon in `build/icon.png`.
+`pack:linux` writes a Linux AppImage and `.deb` under `release/`. Run it on Linux. `pack:win` writes a Windows installer and needs Windows. `pack:mac` writes a macOS disk image and needs a Mac. Each command stops with a clear error if it is run on the wrong system. CI builds each package on the matching runner for pull requests and for pushes to `main`, and it does not publish a release. The packages are unsigned. The window and the packages use the somesort icon in `build/icon.png`.
 
 ## Roles and instructions
 
@@ -131,7 +131,7 @@ The user starts that collaboration with one message. The demo agents continue it
 
 This path uses the saved role and instructions. It has not been retested with a new ChatGPT sign-in in this change. The earlier verified sign-in is the one described above.
 
-The sidebar shows whether each agent is demo, manual, connected, or not connected, plus messages sent. Tokens appear only when a provider returns them.
+The sidebar shows whether each agent is demo, manual, connected, not signed in, or not connected, plus messages sent. Tokens appear only when a provider returns them.
 
 ## Connect each product
 
@@ -203,7 +203,7 @@ npm run secret-scan
 npm run build
 ```
 
-CI runs the same checks, then builds the Linux, Windows, and macOS packages without publishing a release.
+CI runs the same checks on pull requests and on pushes to `main`, then builds the Linux, Windows, and macOS packages without publishing a release. A push to a pull request branch does not start a second copy of those jobs.
 
 ## Contributing
 

@@ -7,10 +7,11 @@ Thanks for looking at somesort.
 ```bash
 npm install
 npm test
+npm run build:ui
 npm run dev
 ```
 
-`npm run dev` starts the local server and prints a URL. `npm start` builds the desktop app and opens it.
+`npm run build:ui` builds the window. `npm run dev` then starts the local server and prints a URL. If the window has not been built, the server says so. `npm start` builds the desktop app and opens it.
 
 ## What to keep in mind
 
