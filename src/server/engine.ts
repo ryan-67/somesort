@@ -593,8 +593,10 @@ export class Engine {
           role: message.fromId === agent.id ? ("assistant" as const) : ("user" as const),
           content: message.text,
         }));
-      // The current turn is already in history as the raw message. Send the briefed prompt once.
-      if (history.length) history.pop();
+      // Drop the current raw turn only when history already ends with it. A manual
+      // consult reply is stored as kind "manual" and is not in this history.
+      const current = history.at(-1);
+      if (current?.content === prompt) history.pop();
       history.push({ role: "user", content: fullPrompt });
       return streamChatGPTResponse({
         credentials: this.credentials,
