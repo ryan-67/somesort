@@ -157,10 +157,11 @@ export class Engine {
     const pastedFollowUps = await this.applyDirectives(agent, reply);
     if (waiting && asker) {
       this.replaceHandoff(markHandoff(waiting, "delivered"));
-      if (waiting.kind === "consult" && asker.provider !== "manual") {
+      if (asker.provider !== "manual") {
+        const kind = waiting.kind === "consult" ? "consult" : "handoff";
         const followUps = await this.deliver(
           asker,
-          `${agent.name} replied to the consult "${waiting.task}":\n\n${reply}`,
+          `${agent.name} replied to the ${kind} "${waiting.task}":\n\n${reply}`,
           "agent",
         );
         await this.routeFollowUps(asker, followUps);
