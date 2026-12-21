@@ -50,6 +50,11 @@ describe("manual consult and handoff", () => {
       expect(state.messages.some((message) => message.fromName === "Grok Bot" && message.text.includes("clear enough"))).toBe(
         true,
       );
+      expect(
+        state.messages.some(
+          (message) => message.fromName === "Demo Coder" && message.kind === "agent" && message.toName === "You",
+        ),
+      ).toBe(true);
     } finally {
       await cleanup();
     }

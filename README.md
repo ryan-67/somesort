@@ -109,7 +109,7 @@ The user still starts the work with **Send**. **Consult** and **Hand off** stay 
 2. Leave the composer action on **Consult**, choose **Demo Coder**, and ask `Which draft should we keep?`
 3. The conversation shows the question going to Demo Coder and the answer coming back to Demo Planner. The handoff history records the consult and the workspace that traveled with it.
 
-To consult a manual inbox, choose Claude or Grok Bot instead. somesort prepares the outgoing message. Copy it into that product, paste the reply back, and the asking agent continues the thread.
+To consult or hand off to a manual inbox, choose Claude or Grok Bot instead. somesort prepares the outgoing message. Copy it into that product, paste the reply back, and the asking agent continues the thread.
 
 ### Try a demo collaboration
 
