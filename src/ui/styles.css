@@ -311,6 +311,7 @@ button, textarea, input, select {
 
 .error, .limit { color: var(--danger); font-size: 13px; }
 .error { padding: 0 18px 8px; }
+.error a { color: inherit; }
 
 .inspector section { margin-bottom: 18px; }
 .inspector h2 { margin: 0 0 8px; font-size: 14px; }

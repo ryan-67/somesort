@@ -130,8 +130,8 @@ async function handle(
     return;
   }
   if (req.method === "POST" && url.pathname === "/api/chatgpt/signin") {
-    const result = await engine.startChatGPTSignIn(async (authUrl) => {
-      if (openBrowser) await openBrowser(authUrl);
+    const result = await engine.startChatGPTSignIn(async () => {
+      // The app window opens the returned sign-in link.
     });
     json(res, 200, result);
     return;

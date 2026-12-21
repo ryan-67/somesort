@@ -29,7 +29,33 @@ async function main(): Promise<void> {
     },
   });
 
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (isExternalSignInUrl(url)) {
+      void shell.openExternal(url);
+      return { action: "deny" };
+    }
+    if (url === "about:blank") {
+      return { action: "allow", overrideBrowserWindowOptions: { show: false } };
+    }
+    return { action: "deny" };
+  });
+
+  window.webContents.on("did-create-window", (child) => {
+    const sendToBrowser = (event: { preventDefault: () => void }, url: string) => {
+      if (!isExternalSignInUrl(url)) return;
+      event.preventDefault();
+      void shell.openExternal(url);
+      if (!child.isDestroyed()) child.close();
+    };
+    child.webContents.on("will-navigate", sendToBrowser);
+    child.webContents.on("will-redirect", sendToBrowser);
+  });
+
   await window.loadURL(`http://127.0.0.1:${started.port}`);
+}
+
+function isExternalSignInUrl(url: string): boolean {
+  return url.startsWith("https://auth.openai.com/") || url.startsWith("grokbot://");
 }
 
 void main();

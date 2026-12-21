@@ -22,6 +22,7 @@ export function App() {
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [showAdd, setShowAdd] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signInUrl, setSignInUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<"all" | "agent">("all");
   const threadRef = useRef<HTMLDivElement>(null);
@@ -77,9 +78,42 @@ export function App() {
       });
       const json = await response.json();
       if (!response.ok) throw new Error(json.error || "Request failed");
+      if (!Array.isArray(json.agents)) {
+        throw new Error("The app received an unexpected response.");
+      }
       setState(json as AppState);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startChatGPTSignIn() {
+    const popup = window.open("about:blank", "_blank");
+    setBusy(true);
+    setError(null);
+    setSignInUrl(null);
+    try {
+      const response = await fetch("/api/chatgpt/signin", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error || "ChatGPT sign-in could not start.");
+      if (typeof json.url !== "string" || !json.url.startsWith("https://auth.openai.com/")) {
+        throw new Error("ChatGPT sign-in did not return an OpenAI sign-in link.");
+      }
+      if (popup) {
+        popup.location.href = json.url;
+      } else {
+        setSignInUrl(json.url);
+        setError("The sign-in page did not open. Use the link below.");
+      }
+    } catch (err) {
+      popup?.close();
+      setError(err instanceof Error ? err.message : "ChatGPT sign-in could not start.");
     } finally {
       setBusy(false);
     }
@@ -100,6 +134,8 @@ export function App() {
   const usage = state.usage.find((item) => item.agentId === selected.id);
   const others = state.agents.filter((agent) => agent.id !== selected.id);
   const targetId = others.some((agent) => agent.id === handoffTo) ? handoffTo : others[0]?.id || "";
+  const chatgpt = state.agents.find((agent) => agent.id === "chatgpt");
+  const chatgptError = chatgpt?.connection === "error" ? chatgpt.detail : null;
 
   return (
     <div className="shell">
@@ -153,7 +189,7 @@ export function App() {
             </h1>
             <p>{selected.detail}</p>
             {selected.provider === "chatgpt" && selected.connection !== "connected" && (
-              <button className="inline-action" disabled={busy} onClick={() => post("/api/chatgpt/signin", {})}>
+              <button className="inline-action" disabled={busy} onClick={() => void startChatGPTSignIn()}>
                 Continue with ChatGPT
               </button>
             )}
@@ -219,7 +255,14 @@ export function App() {
           ))}
         </div>
 
-        {error && <div className="error">{error}</div>}
+        {(error || chatgptError) && <div className="error">{error || chatgptError}</div>}
+        {signInUrl && !state.chatgpt.connected && (
+          <div className="error">
+            <a href={signInUrl} target="_blank" rel="noreferrer">
+              Open ChatGPT sign-in
+            </a>
+          </div>
+        )}
 
         <form className="composer" onSubmit={onSend}>
           <textarea
@@ -432,7 +475,7 @@ export function App() {
                   ? "Signed in. Messages use your ChatGPT plan through the official Responses API."
                   : "Not signed in. Continue with ChatGPT opens the official sign-in. somesort does not ask for an API key."}
               </p>
-              <button disabled={busy} onClick={() => post("/api/chatgpt/signin", {})}>
+              <button disabled={busy} onClick={() => void startChatGPTSignIn()}>
                 Continue with ChatGPT
               </button>
             </article>

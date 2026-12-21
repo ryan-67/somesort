@@ -438,6 +438,7 @@ export class Engine {
     }).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "ChatGPT sign-in failed.";
       this.updateAgent("chatgpt", { connection: "error", detail: message });
+      this.addSystem("somesort", "You", message);
       this.emit();
     });
 
