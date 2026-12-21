@@ -101,7 +101,7 @@ Select an agent. In the right panel, set **Role** and **Instructions**, then cho
 
 When that agent is prompted, somesort includes its role, its instructions, and the other agents' roles. After a reply, if the agent addresses another agent, somesort routes the message, attaches the shared workspace, and shows the exchange in All activity. The chain stops after 4 agent-to-agent turns.
 
-The user still starts the work with **Send**. **Consult** and **Hand off** stay available when you want to start an exchange yourself.
+The user still starts the work with **Send**. **Consult** and **Hand off** stay available when you want to start an exchange yourself. A handoff or consult to ChatGPT stays blocked until ChatGPT is signed in, and somesort does not mark that exchange as delivered.
 
 ### Try a demo consult
 

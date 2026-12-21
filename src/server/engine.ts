@@ -183,6 +183,7 @@ export class Engine {
   }): Promise<AppState> {
     const from = this.requireAgent(input.fromId);
     const to = this.requireAgent(input.toId);
+    await this.assertReady(to);
     const handoff = buildHandoff({
       from,
       to,
@@ -752,6 +753,24 @@ export class Engine {
     const from = this.requireAgent(handoff.fromId);
     const to = this.requireAgent(handoff.toId);
     const prompt = handoffPrompt(handoff, from.name);
+    try {
+      await this.assertReady(to);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : `${to.name} is not ready.`;
+      this.replaceHandoff(markHandoff(handoff, "failed"));
+      this.pushMessage({
+        kind: "handoff",
+        fromId: from.id,
+        fromName: from.name,
+        toId: to.id,
+        toName: to.name,
+        text: `Handoff: ${handoff.task}\nShared workspace attached: ${workspaceTravelSummary(handoff.workspaceSnapshot)}.`,
+        handoffId: handoff.id,
+        demo: from.provider === "demo" || to.provider === "demo",
+      });
+      this.addSystem(to.name, "You", message);
+      return;
+    }
     this.pushMessage({
       kind: "handoff",
       fromId: from.id,
